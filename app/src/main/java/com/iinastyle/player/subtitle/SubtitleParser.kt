@@ -9,6 +9,9 @@ import java.nio.charset.Charset
  */
 object SubtitleParser {
 
+    // UTF-8 解码失败时 JDK 会插入 U+FFFD。用码点构造，源码保持纯 ASCII。
+    private val replacementChar: Char = 0xFFFD.toChar()
+
     private val timePattern = Regex(
         """(\d{1,2}):(\d{2})(?::(\d{2}))?[.,](\d{1,3})""",
     )
@@ -28,7 +31,7 @@ object SubtitleParser {
         }
         val utf8 = String(bytes, Charsets.UTF_8)
         // UTF-8 解码失败会留下替换字符，此时按国内常见 GBK 字幕重试。
-        return if (utf8.contains('')) String(bytes, Charset.forName("GBK")) else utf8
+        return if (utf8.contains(replacementChar)) String(bytes, Charset.forName("GBK")) else utf8
     }
 
     private fun parseSrt(text: String): List<SubtitleCue> {
