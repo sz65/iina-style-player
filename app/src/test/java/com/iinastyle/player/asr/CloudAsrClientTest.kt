@@ -9,7 +9,11 @@ import java.nio.ByteOrder
 class CloudAsrClientTest {
 
     @Test
-    fun `endpoint follows openai compatible convention`() {
+    fun `endpoint supports deepseek and openai compatible conventions`() {
+        assertEquals(
+            "https://api.deepseek.com/v1/tools/asr",
+            CloudAsrClient.endpoint("https://api.deepseek.com/v1/tools/asr"),
+        )
         assertEquals(
             "https://api.siliconflow.cn/v1/audio/transcriptions",
             CloudAsrClient.endpoint("https://api.siliconflow.cn/"),

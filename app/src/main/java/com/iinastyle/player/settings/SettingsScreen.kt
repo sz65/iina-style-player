@@ -116,17 +116,17 @@ fun SettingsScreen(
             SectionLabel("云端语音识别")
             SettingsCard {
                 Text(
-                    "音频分块上传至大模型接口，不在手机或电脑上运行模型。",
+                    "默认使用 DeepSeek ASR；ASR Key 留空时复用上方翻译 Key。每块约 3 秒，符合接口 8 MiB / 120 秒限制。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 IosTextField("ASR Base URL", asrBaseUrl, { asrBaseUrl = it })
-                IosTextField("ASR API Key", asrApiKey, { asrApiKey = it }, isSecret = true)
-                IosTextField("ASR 模型", asrModel, { asrModel = it })
+                IosTextField("ASR API Key（留空复用翻译 Key）", asrApiKey, { asrApiKey = it }, isSecret = true)
+                IosTextField("ASR 模型（DeepSeek 无需填写）", asrModel, { asrModel = it })
                 SaveButton(
                     text = "保存识别配置",
                     savedText = "识别配置已保存",
-                    enabled = asrBaseUrl.isNotBlank() && asrModel.isNotBlank(),
+                    enabled = asrBaseUrl.isNotBlank(),
                     onSave = {
                         onChange {
                             it.copy(asrBaseUrl = asrBaseUrl, asrApiKey = asrApiKey, asrModel = asrModel)

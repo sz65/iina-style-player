@@ -167,8 +167,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun startLiveTranscription() {
         val current = settings.value
-        if (current.asrApiKey.isBlank()) {
-            _ui.value = _ui.value.copy(message = "请先在设置中填写云端 ASR API Key", settingsVisible = true)
+        if (current.asrApiKey.isBlank() && current.apiKey.isBlank()) {
+            _ui.value = _ui.value.copy(message = "请先在设置中填写 DeepSeek API Key", settingsVisible = true)
             return
         }
         if (player.mediaItemCount == 0) {

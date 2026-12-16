@@ -27,10 +27,15 @@ class CloudAsrClient(
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun transcribe(pcm: ByteArray, settings: TranslatorSettings): String = withContext(Dispatchers.IO) {
-        if (settings.asrApiKey.isBlank()) throw CloudAsrException("请先在设置中填写 ASR API Key")
+        val effectiveKey = settings.asrApiKey.ifBlank { settings.apiKey }
+        if (effectiveKey.isBlank()) throw CloudAsrException("请先在设置中填写 DeepSeek 或 ASR API Key")
         val wav = WavEncoder.wrapPcm16(pcm)
-        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
-            .addFormDataPart("model", settings.asrModel)
+        val bodyBuilder = MultipartBody.Builder().setType(MultipartBody.FORM)
+        // DeepSeek /v1/tools/asr 不需要 model；OpenAI 兼容服务按需携带。
+        if (settings.asrModel.isNotBlank()) {
+            bodyBuilder.addFormDataPart("model", settings.asrModel)
+        }
+        val body = bodyBuilder
             .addFormDataPart("response_format", "json")
             .addFormDataPart(
                 "file",
@@ -40,7 +45,7 @@ class CloudAsrClient(
             .build()
         val request = Request.Builder()
             .url(endpoint(settings.asrBaseUrl))
-            .addHeader("Authorization", "Bearer ${settings.asrApiKey}")
+            .addHeader("Authorization", "Bearer $effectiveKey")
             .post(body)
             .build()
         client.newCall(request).execute().use { response ->
@@ -49,7 +54,11 @@ class CloudAsrClient(
                 throw CloudAsrException("语音识别 ${response.code}: ${responseBody.take(300)}")
             }
             runCatching {
-                json.parseToJsonElement(responseBody).jsonObject.getValue("text").jsonPrimitive.content
+                val root = json.parseToJsonElement(responseBody).jsonObject
+                root["text"]?.jsonPrimitive?.content
+                    ?: root["data"]?.jsonObject?.get("text")?.jsonPrimitive?.content
+                    ?: root["result"]?.jsonPrimitive?.content
+                    ?: throw CloudAsrException("响应中没有转写文本")
             }.getOrElse { throw CloudAsrException("无法解析识别响应: ${responseBody.take(200)}") }
         }
     }
@@ -58,7 +67,7 @@ class CloudAsrClient(
         fun endpoint(baseUrl: String): String {
             val base = baseUrl.trim().trimEnd('/')
             return when {
-                base.endsWith("/audio/transcriptions") -> base
+                base.endsWith("/audio/transcriptions") || base.endsWith("/tools/asr") -> base
                 base.endsWith("/v1") -> "$base/audio/transcriptions"
                 else -> "$base/v1/audio/transcriptions"
             }

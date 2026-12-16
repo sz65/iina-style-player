@@ -27,9 +27,9 @@ data class TranslatorSettings(
     val concurrency: Int = 3,
     val batchSize: Int = 10,
     val fontSizeSp: Int = 20,
-    val asrBaseUrl: String = "https://api.siliconflow.cn",
+    val asrBaseUrl: String = "https://api.deepseek.com/v1/tools/asr",
     val asrApiKey: String = "",
-    val asrModel: String = "FunAudioLLM/SenseVoiceSmall",
+    val asrModel: String = "",
 )
 
 class SettingsRepository(private val context: Context) {
@@ -62,9 +62,9 @@ class SettingsRepository(private val context: Context) {
             concurrency = (p[Keys.concurrency] ?: 3).coerceIn(1, 8),
             batchSize = (p[Keys.batchSize] ?: 10).coerceIn(1, 30),
             fontSizeSp = (p[Keys.fontSizeSp] ?: 20).coerceIn(12, 40),
-            asrBaseUrl = p[Keys.asrBaseUrl] ?: "https://api.siliconflow.cn",
+            asrBaseUrl = p[Keys.asrBaseUrl] ?: "https://api.deepseek.com/v1/tools/asr",
             asrApiKey = p[Keys.asrApiKey] ?: "",
-            asrModel = p[Keys.asrModel] ?: "FunAudioLLM/SenseVoiceSmall",
+            asrModel = p[Keys.asrModel] ?: "",
         )
     }
 

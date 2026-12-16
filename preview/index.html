@@ -52,10 +52,10 @@ svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
       <div class="field-label">模型</div><input class="field" value="deepseek-chat">
       <div class="save-wrap"><button class="primary save-btn" data-label="保存连接信息">保存连接信息</button></div>
     </div>
-    <div class="section-label">云端语音识别</div><div class="group card"><p class="hint">音频分块上传至大模型接口，不在手机或电脑上运行模型。</p>
-      <div class="field-label">ASR Base URL</div><input class="field" value="https://api.siliconflow.cn">
-      <div class="field-label">ASR API Key</div><input class="field" type="password" placeholder="填写云端 ASR Key">
-      <div class="field-label">ASR 模型</div><input class="field" value="FunAudioLLM/SenseVoiceSmall">
+    <div class="section-label">云端语音识别</div><div class="group card"><p class="hint">默认使用 DeepSeek ASR；ASR Key 留空时复用上方翻译 Key。每块约 3 秒，符合接口 8 MiB / 120 秒限制。</p>
+      <div class="field-label">ASR 接口地址</div><input class="field" value="https://api.deepseek.com/v1/tools/asr">
+      <div class="field-label">ASR API Key</div><input class="field" type="password" placeholder="留空则复用上方 DeepSeek Key">
+      <div class="field-label">ASR 模型</div><input class="field" value="" placeholder="DeepSeek 无需填写">
       <div class="save-wrap"><button class="primary save-btn" data-label="保存识别配置">保存识别配置</button></div>
     </div>
     <div class="section-label">字幕</div><div class="group card">
