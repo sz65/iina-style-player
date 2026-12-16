@@ -47,8 +47,8 @@ fun SubtitleOverlay(
             exit = fadeOut(tween(150)),
         ) {
             Surface(
-                color = Color.Black.copy(alpha = 0.55f),
-                shape = MaterialTheme.shapes.small,
+                color = Color(0xD9111815),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),

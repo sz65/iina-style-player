@@ -68,11 +68,26 @@ fun Osc(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 20.dp),
-            shape = MaterialTheme.shapes.medium,
+            shape = MaterialTheme.shapes.large,
             color = IinaOscScrim,
             tonalElevation = 0.dp,
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "${SubtitleParser.formatTime(positionMs)} / ${SubtitleParser.formatTime(durationMs)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.75f),
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    TextButton(onClick = onSpeedClick) {
+                        Text(
+                            text = "${speed}x",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = IinaAccent,
+                        )
+                    }
+                }
                 IinaProgressBar(
                     positionMs = positionMs,
                     durationMs = durationMs,
@@ -91,19 +106,7 @@ fun Osc(
                             modifier = Modifier.size(28.dp),
                         )
                     }
-                    Text(
-                        text = "${SubtitleParser.formatTime(positionMs)} / ${SubtitleParser.formatTime(durationMs)}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White,
-                    )
                     Spacer(modifier = Modifier.weight(1f))
-                    TextButton(onClick = onSpeedClick) {
-                        Text(
-                            text = "${speed}x",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White,
-                        )
-                    }
                     IconButton(onClick = onToggleLiveTranscription) {
                         Icon(
                             if (liveTranscribing) Icons.Default.Mic else Icons.Default.MicNone,

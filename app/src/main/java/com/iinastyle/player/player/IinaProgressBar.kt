@@ -69,7 +69,7 @@ fun IinaProgressBar(
         bar(positionMs.toFloat() / duration, 3.dp.toPx(), IinaAccent)
         val knobX = size.width * (positionMs.toFloat() / duration).coerceIn(0f, 1f)
         drawCircle(
-            color = Color.White,
+            color = IinaAccent,
             radius = 4.dp.toPx(),
             center = Offset(knobX, centerY),
         )

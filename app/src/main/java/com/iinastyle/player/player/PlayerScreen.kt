@@ -115,7 +115,7 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                     showOriginal = settings.bilingual || !ui.translationEnabled,
                     showTranslation = ui.translationEnabled,
                     fontSizeSp = settings.fontSizeSp,
-                    bottomPadding = if (ui.controlsVisible) 110.dp else 28.dp,
+                    bottomPadding = if (ui.controlsVisible) 132.dp else 28.dp,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
