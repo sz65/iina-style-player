@@ -38,6 +38,7 @@ import com.iinastyle.player.subtitle.SubtitleState
 import com.iinastyle.player.ui.theme.IinaAccent
 import com.iinastyle.player.ui.theme.IinaDivider
 import com.iinastyle.player.ui.theme.IinaSidebar
+import com.iinastyle.player.ui.theme.IinaSuccess
 
 @Composable
 fun SidebarDrawer(
@@ -52,6 +53,8 @@ fun SidebarDrawer(
     onOpenSettings: () -> Unit,
     onToggleLiveTranscription: () -> Unit,
     liveTranscribing: Boolean,
+    offlineSubtitleLoaded: Boolean,
+    onExportSubtitle: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     if (!visible) return
@@ -92,6 +95,14 @@ fun SidebarDrawer(
                     }
                 }
                 HorizontalDivider(color = IinaDivider, thickness = 0.5.dp)
+                if (offlineSubtitleLoaded) {
+                    Text(
+                        "离线字幕已启用 · 已识别区间自动跳过",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = IinaSuccess,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -100,6 +111,12 @@ fun SidebarDrawer(
                     TextButton(onClick = onToggleLiveTranscription) {
                         Text(if (liveTranscribing) "停止识别" else "语音转字幕")
                     }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    TextButton(onClick = onExportSubtitle) { Text("导出 SRT") }
                     TextButton(onClick = onOpenSettings) { Text("设置") }
                 }
             }

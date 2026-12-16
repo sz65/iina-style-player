@@ -18,10 +18,18 @@ import com.iinastyle.player.asr.AsrSegment
 import com.iinastyle.player.asr.AsrStreamController
 import com.iinastyle.player.data.SettingsRepository
 import com.iinastyle.player.data.TranslatorSettings
+import com.iinastyle.player.subtitle.StoredSubtitleCue
+import com.iinastyle.player.subtitle.SubtitlePackage
+import com.iinastyle.player.subtitle.SubtitlePackageStore
 import com.iinastyle.player.subtitle.SubtitleParser
 import com.iinastyle.player.subtitle.SubtitleRepository
 import com.iinastyle.player.subtitle.SubtitleState
+import com.iinastyle.player.subtitle.TimeRange
 import com.iinastyle.player.subtitle.TranslationCache
+import com.iinastyle.player.subtitle.isMostlyProcessed
+import com.iinastyle.player.subtitle.merge
+import com.iinastyle.player.subtitle.toSrt
+import com.iinastyle.player.subtitle.toSubtitleState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -56,6 +64,8 @@ data class PlayerUiState(
     val playbackSpeed: Float = 1f,
     val audioTracks: List<AudioTrackInfo> = emptyList(),
     val liveTranscribing: Boolean = false,
+    val offlineSubtitleLoaded: Boolean = false,
+    val offlineCueCount: Int = 0,
     val message: String? = null,
 )
 
@@ -68,6 +78,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private val subtitleRepository = SubtitleRepository(cache = TranslationCache(application))
     val subtitleState: StateFlow<SubtitleState> = subtitleRepository.state
+    private val packageStore = SubtitlePackageStore(application)
+    private var currentVideoKey: String? = null
+    private var processedRanges: List<TimeRange> = emptyList()
+    private var packageComplete = false
+    private var persistJob: Job? = null
 
     private val _ui = MutableStateFlow(PlayerUiState())
     val ui: StateFlow<PlayerUiState> = _ui.asStateFlow()
@@ -102,6 +117,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     _ui.value = _ui.value.copy(durationMs = duration.coerceAtLeast(0))
                     refreshAudioTracks(currentTracks)
                 }
+                if (playbackState == Player.STATE_ENDED && subtitleRepository.state.value.cues.isNotEmpty()) {
+                    packageComplete = true
+                    schedulePersist()
+                }
             }
         })
     }
@@ -112,21 +131,56 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             settings.collect { subtitleRepository.updateSettings(it) }
         }
+        viewModelScope.launch {
+            subtitleRepository.state.collect { state ->
+                if (state.cues.isNotEmpty() && currentVideoKey != null) schedulePersist()
+            }
+        }
         startTicker()
     }
 
     fun openVideo(uri: Uri, title: String? = null) {
         stopLiveTranscription()
+        persistJob?.cancel()
         subtitleRepository.clear()
+        currentVideoKey = null
+        processedRanges = emptyList()
+        packageComplete = false
         _ui.value = _ui.value.copy(
             videoUri = uri,
             title = title ?: uri.lastPathSegment?.substringAfterLast('/') ?: "未命名视频",
             positionMs = 0,
             controlsVisible = true,
+            offlineSubtitleLoaded = false,
+            offlineCueCount = 0,
         )
         player.setMediaItem(MediaItem.fromUri(uri))
         player.prepare()
         player.playWhenReady = true
+        viewModelScope.launch { loadOfflinePackage(uri) }
+    }
+
+    private suspend fun loadOfflinePackage(uri: Uri) {
+        val key = packageStore.videoKey(uri)
+        if (_ui.value.videoUri != uri) return
+        currentVideoKey = key
+        val saved = packageStore.load(key)
+        processedRanges = saved?.processedRanges ?: emptyList()
+        packageComplete = saved?.complete ?: false
+        if (saved == null || saved.cues.isEmpty()) {
+            schedulePersist()
+            return
+        }
+        val savedState = saved.toSubtitleState()
+        val translationMatches = saved.targetLanguage == settings.value.targetLanguage &&
+            saved.translationModel == settings.value.model
+        val translations = if (translationMatches) savedState.translations else emptyMap()
+        subtitleRepository.load(savedState.cues, "离线字幕包", translations)
+        _ui.value = _ui.value.copy(
+            offlineSubtitleLoaded = true,
+            offlineCueCount = saved.cues.size,
+            message = "已加载 ${saved.cues.size} 条离线字幕，已识别区间不会重复扣费",
+        )
     }
 
     fun loadSubtitle(uri: Uri) {
@@ -179,15 +233,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         audioCapturer.reset()
         asrController = AsrStreamController(
             onSegment = { segment ->
-                // 云端按 3 秒音频块返回整段文本，把流时间映射回当前播放时间轴。
-                val offset = player.currentPosition - audioCapturer.streamPositionMs()
-                subtitleRepository.appendLiveCue(
-                    startMs = (segment.startMs + offset).coerceAtLeast(0),
-                    endMs = (segment.endMs + offset).coerceAtLeast(0),
-                    text = segment.text,
-                )
+                val range = mapStreamRange(segment.startMs, segment.endMs)
+                subtitleRepository.appendLiveCue(range.startMs, range.endMs, segment.text)
             },
             onError = { message -> _ui.value = _ui.value.copy(message = message) },
+            shouldTranscribe = { startMs, endMs ->
+                val range = mapStreamRange(startMs, endMs)
+                val cueRanges = subtitleRepository.state.value.cues.map { TimeRange(it.startMs, it.endMs) }
+                val knownRanges = processedRanges + cueRanges
+                !knownRanges.isMostlyProcessed(range.startMs, range.endMs)
+            },
+            onProcessed = { startMs, endMs ->
+                processedRanges = processedRanges.merge(mapStreamRange(startMs, endMs))
+                schedulePersist()
+            },
         ).also { it.start(current) }
         audioCapturer.enabled = true
         _ui.value = _ui.value.copy(
@@ -201,6 +260,62 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         asrController?.stop()
         asrController = null
         _ui.value = _ui.value.copy(liveTranscribing = false)
+        schedulePersist()
+    }
+
+    private fun mapStreamRange(startMs: Long, endMs: Long): TimeRange {
+        // 使用 ticker 已发布的播放位置，避免在 ASR 工作线程直接访问 ExoPlayer。
+        val offset = _ui.value.positionMs - audioCapturer.streamPositionMs()
+        val duration = _ui.value.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE
+        val start = (startMs + offset).coerceIn(0, duration)
+        val end = (endMs + offset).coerceIn(start, duration)
+        return TimeRange(start, end)
+    }
+
+    private fun schedulePersist() {
+        val key = currentVideoKey ?: return
+        persistJob?.cancel()
+        persistJob = viewModelScope.launch {
+            delay(700)
+            val state = subtitleRepository.state.value
+            if (state.cues.isEmpty() && processedRanges.isEmpty()) return@launch
+            val currentSettings = settings.value
+            val value = SubtitlePackage(
+                videoKey = key,
+                durationMs = _ui.value.durationMs,
+                targetLanguage = currentSettings.targetLanguage,
+                translationModel = currentSettings.model,
+                complete = packageComplete,
+                cues = state.cues.map { cue ->
+                    StoredSubtitleCue(
+                        index = cue.index,
+                        startMs = cue.startMs,
+                        endMs = cue.endMs,
+                        text = cue.text,
+                        translated = state.translations[cue.index],
+                    )
+                },
+                processedRanges = processedRanges,
+            )
+            packageStore.save(value)
+        }
+    }
+
+    fun exportSubtitle(destination: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val content = subtitleRepository.state.value.toSrt(settings.value.bilingual)
+                    getApplication<Application>().contentResolver.openOutputStream(destination)?.use {
+                        it.write(content.toByteArray(Charsets.UTF_8))
+                    } ?: error("无法打开导出位置")
+                }
+            }.onSuccess {
+                _ui.value = _ui.value.copy(message = "双语 SRT 已导出")
+            }.onFailure {
+                _ui.value = _ui.value.copy(message = "导出失败: ${it.message}")
+            }
+        }
     }
 
     fun seekRelative(deltaMs: Long) = seekTo(player.currentPosition + deltaMs)
@@ -281,6 +396,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun updateSettings(transform: (TranslatorSettings) -> TranslatorSettings) {
         viewModelScope.launch { settingsRepository.update(transform) }
+    }
+
+    fun showMessage(message: String) {
+        _ui.value = _ui.value.copy(message = message)
     }
 
     fun consumeMessage() {

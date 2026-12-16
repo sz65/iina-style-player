@@ -42,6 +42,9 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
     val subtitlePicker = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
     ) { uri -> uri?.let(viewModel::loadSubtitle) }
+    val subtitleExporter = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/x-subrip"),
+    ) { uri -> uri?.let(viewModel::exportSubtitle) }
 
     LaunchedEffect(ui.message) {
         ui.message?.let {
@@ -160,6 +163,14 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                 onOpenSettings = { viewModel.showSettings(true) },
                 onToggleLiveTranscription = viewModel::toggleLiveTranscription,
                 liveTranscribing = ui.liveTranscribing,
+                offlineSubtitleLoaded = ui.offlineSubtitleLoaded,
+                onExportSubtitle = {
+                    if (subtitle.cues.isEmpty()) {
+                        viewModel.showMessage("暂无可导出的字幕")
+                    } else {
+                        subtitleExporter.launch("${ui.title.substringBeforeLast('.')}-translated.srt")
+                    }
+                },
                 onDismiss = viewModel::toggleSidebar,
             )
 

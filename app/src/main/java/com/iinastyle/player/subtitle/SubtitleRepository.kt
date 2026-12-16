@@ -50,9 +50,18 @@ class SubtitleRepository(
         settings = value
     }
 
-    suspend fun load(cues: List<SubtitleCue>, fileName: String) = withContext(Dispatchers.Default) {
+    suspend fun load(
+        cues: List<SubtitleCue>,
+        fileName: String,
+        storedTranslations: Map<Int, String> = emptyMap(),
+    ) = withContext(Dispatchers.Default) {
         translateJob?.cancel()
-        _state.value = SubtitleState(cues = cues, fileName = fileName)
+        _state.value = SubtitleState(
+            cues = cues,
+            translations = storedTranslations,
+            translatedCount = storedTranslations.size,
+            fileName = fileName,
+        )
         val keys = cues.associate { it.index to cacheKey(it.text) }
         val cached = cache.getMany(keys.values.toList())
         val byIndex = mutableMapOf<Int, String>()
@@ -60,7 +69,10 @@ class SubtitleRepository(
             keys[cue.index]?.let { key -> cached[key]?.let { byIndex[cue.index] = it } }
         }
         if (byIndex.isNotEmpty()) {
-            _state.update { it.copy(translations = byIndex, translatedCount = byIndex.size) }
+            _state.update {
+                val merged = it.translations + byIndex
+                it.copy(translations = merged, translatedCount = merged.size)
+            }
         }
     }
 

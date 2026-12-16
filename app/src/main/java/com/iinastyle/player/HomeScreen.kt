@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Button
@@ -126,6 +127,8 @@ fun HomeScreen(
                     FeatureRow(Icons.Default.RecordVoiceOver, "语音转写", "云端大模型识别，无需本地运行模型")
                     FeatureDivider()
                     FeatureRow(Icons.Default.Translate, "实时翻译", "双语字幕与翻译缓存，按需启停")
+                    FeatureDivider()
+                    FeatureRow(Icons.Default.Save, "离线字幕包", "同一视频再次打开无需重复调用接口")
                 }
             }
             Spacer(Modifier.height(20.dp))

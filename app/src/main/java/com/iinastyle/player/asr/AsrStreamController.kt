@@ -28,6 +28,8 @@ class AsrStreamController(
     private val client: CloudAsrClient = CloudAsrClient(),
     private val onSegment: (AsrSegment) -> Unit,
     private val onError: (String) -> Unit,
+    private val shouldTranscribe: (startMs: Long, endMs: Long) -> Boolean = { _, _ -> true },
+    private val onProcessed: (startMs: Long, endMs: Long) -> Unit = { _, _ -> },
 ) {
     private val bytesPerMs = PcmResampler.TARGET_SAMPLE_RATE * 2 / 1000
     private val chunkBytes = (CHUNK_MILLIS * bytesPerMs).toInt()
@@ -52,8 +54,11 @@ class AsrStreamController(
         worker = newScope.launch {
             for (chunk in newQueue) {
                 if (WavEncoder.averageAmplitude(chunk.pcm) < SILENCE_THRESHOLD) continue
+                if (!shouldTranscribe(chunk.startMs, chunk.endMs)) continue
                 try {
                     val text = client.transcribe(chunk.pcm, settings).trim()
+                    // 空文本也说明该区间已成功处理，重播时同样无需请求。
+                    onProcessed(chunk.startMs, chunk.endMs)
                     if (text.isNotEmpty()) onSegment(AsrSegment(chunk.startMs, chunk.endMs, text))
                 } catch (e: Exception) {
                     onError(e.message ?: "语音识别失败")
