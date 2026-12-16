@@ -82,9 +82,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             context: android.content.Context,
             enableFloatOutput: Boolean,
             enableAudioTrackPlaybackParams: Boolean,
-            enableOffload: Boolean,
         ): AudioSink = DefaultAudioSink.Builder(context)
-            .setAudioProcessors(arrayOf(audioCapturer.processor))
+            .setAudioProcessors(arrayOf<androidx.media3.common.audio.AudioProcessor>(audioCapturer.processor))
             .build()
     }
 
