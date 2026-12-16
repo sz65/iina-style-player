@@ -97,7 +97,7 @@ private fun FeatureCard() {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             FeatureRow(Icons.Default.ClosedCaption, "外挂字幕", "SRT / WebVTT，支持 GBK 编码")
             FeatureRow(Icons.Default.Translate, "实时翻译", "双语显示，翻译结果本地缓存")
-            FeatureRow(Icons.Default.Movie, "语音识别", "连接 faster-whisper 服务后为无字幕视频转写")
+            FeatureRow(Icons.Default.Movie, "语音识别", "云端大模型转写，无需在电脑或手机上运行模型")
         }
     }
 }

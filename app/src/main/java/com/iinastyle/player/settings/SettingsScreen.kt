@@ -43,7 +43,9 @@ fun SettingsScreen(
     var baseUrl by remember(settings.baseUrl) { mutableStateOf(settings.baseUrl) }
     var apiKey by remember(settings.apiKey) { mutableStateOf(settings.apiKey) }
     var model by remember(settings.model) { mutableStateOf(settings.model) }
-    var asrUrl by remember(settings.asrServerUrl) { mutableStateOf(settings.asrServerUrl) }
+    var asrBaseUrl by remember(settings.asrBaseUrl) { mutableStateOf(settings.asrBaseUrl) }
+    var asrApiKey by remember(settings.asrApiKey) { mutableStateOf(settings.asrApiKey) }
+    var asrModel by remember(settings.asrModel) { mutableStateOf(settings.asrModel) }
 
     // 必须用 Surface 提供 onSurface 作为 LocalContentColor。
     // 直接用 Box 时 Compose 默认前景是黑色，深色背景下标签会全部不可见。
@@ -68,18 +70,24 @@ fun SettingsScreen(
                     ) { Text("保存连接信息") }
                 }
 
-                SettingsSection("语音识别", "无字幕视频由服务端 faster-whisper 实时转写") {
-                    SettingsField("ASR 服务地址", asrUrl, { asrUrl = it }, placeholder = "http://192.168.1.10:8000")
+                SettingsSection("云端语音识别", "直接调用大模型转写接口，无需在电脑或手机上运行模型") {
+                    SettingsField("ASR Base URL", asrBaseUrl, { asrBaseUrl = it })
+                    SettingsField("ASR API Key", asrApiKey, { asrApiKey = it }, isSecret = true)
+                    SettingsField("ASR 模型", asrModel, { asrModel = it })
                     Text(
-                        "填写播放页麦克风所使用的服务地址，客户端会把播放音频发送到该地址。",
+                        "默认使用硅基流动 SenseVoiceSmall。也可填 Groq（https://api.groq.com/openai，模型 whisper-large-v3-turbo）或 OpenAI（模型 gpt-4o-mini-transcribe）。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Button(
-                        onClick = { onChange { it.copy(asrServerUrl = asrUrl) } },
-                        enabled = asrUrl.isNotBlank(),
+                        onClick = {
+                            onChange {
+                                it.copy(asrBaseUrl = asrBaseUrl, asrApiKey = asrApiKey, asrModel = asrModel)
+                            }
+                        },
+                        enabled = asrBaseUrl.isNotBlank() && asrModel.isNotBlank(),
                         modifier = Modifier.align(Alignment.End),
-                    ) { Text("保存服务地址") }
+                    ) { Text("保存识别配置") }
                 }
 
                 SettingsSection("字幕") {
