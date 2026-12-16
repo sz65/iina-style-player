@@ -12,9 +12,9 @@ object SubtitleParser {
     // UTF-8 解码失败时 JDK 会插入 U+FFFD。用码点构造，源码保持纯 ASCII。
     private val replacementChar: Char = 0xFFFD.toChar()
 
-    private val timePattern = Regex(
-        """(\d{1,2}):(\d{2})(?::(\d{2}))?[.,](\d{1,3})""",
-    )
+    // 必须先匹配带小时的形式，否则 mm:ss.mmm 会被误读为 hh:mm，导致时间轴整体偏移。
+    private val fullTimePattern = Regex("""(\d+):(\d{2}):(\d{2})[.,](\d{1,3})""")
+    private val shortTimePattern = Regex("""(\d{1,3}):(\d{2})(?:[.,](\d{1,3}))?""")
 
     fun parse(bytes: ByteArray, fileName: String = ""): List<SubtitleCue> {
         val text = decode(bytes)
@@ -79,12 +79,20 @@ object SubtitleParser {
     }
 
     internal fun parseTimestamp(raw: String): Long? {
-        val match = timePattern.find(raw.trim()) ?: return null
-        val h = match.groupValues[1].toLong()
-        val m = match.groupValues[2].toLong()
-        val s = match.groupValues[3].ifEmpty { "0" }.toLong()
-        val ms = match.groupValues[4].padEnd(3, '0').take(3).toLong()
-        return ((h * 60 + m) * 60 + s) * 1000 + ms
+        val text = raw.trim()
+        fullTimePattern.find(text)?.let { match ->
+            val h = match.groupValues[1].toLong()
+            val m = match.groupValues[2].toLong()
+            val s = match.groupValues[3].toLong()
+            val ms = match.groupValues[4].padEnd(3, '0').take(3).toLong()
+            return ((h * 60 + m) * 60 + s) * 1000 + ms
+        }
+        // WebVTT 允许省略小时，写作 mm:ss.mmm 甚至裸的 mm:ss。
+        val match = shortTimePattern.find(text) ?: return null
+        val m = match.groupValues[1].toLong()
+        val s = match.groupValues[2].toLong()
+        val ms = match.groupValues[3].padEnd(3, '0').take(3).toLongOrNull() ?: 0L
+        return (m * 60 + s) * 1000 + ms
     }
 
     private fun cleanText(line: String): String = line

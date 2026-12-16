@@ -73,6 +73,19 @@ class SubtitleParserTest {
     }
 
     @Test
+    fun `minute second form is not mistaken for hour minute`() {
+        assertEquals(62500L, SubtitleParser.parseTimestamp("01:02.500"))
+        assertEquals(3725000L, SubtitleParser.parseTimestamp("01:02:05.000"))
+        assertEquals(61000L, SubtitleParser.parseTimestamp("01:01.000"))
+    }
+
+    @Test
+    fun `vtt bare minute second is accepted`() {
+        assertEquals(60000L, SubtitleParser.parseTimestamp("01:00"))
+        assertEquals(5000L, SubtitleParser.parseTimestamp("00:05"))
+    }
+
+    @Test
     fun `format time switches to hour layout`() {
         assertEquals("00:05", SubtitleParser.formatTime(5000))
         assertEquals("1:00:01", SubtitleParser.formatTime(3601000))
