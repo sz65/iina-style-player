@@ -48,6 +48,10 @@ fun SidebarDrawer(
     onSeek: (Long) -> Unit,
     onSelectTrack: (AudioTrackInfo) -> Unit,
     onStartTranslation: () -> Unit,
+    onLoadSubtitle: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onToggleLiveTranscription: () -> Unit,
+    liveTranscribing: Boolean,
     onDismiss: () -> Unit,
 ) {
     if (!visible) return
@@ -76,14 +80,27 @@ fun SidebarDrawer(
                     Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("音轨") })
                 }
                 HorizontalDivider(color = IinaDivider, thickness = 1.dp)
-                when (tab) {
-                    0 -> SubtitlePane(
-                        state = subtitleState,
-                        positionMs = positionMs,
-                        onSeek = onSeek,
-                        onStartTranslation = onStartTranslation,
-                    )
-                    else -> AudioTrackPane(audioTracks, onSelectTrack)
+                Box(modifier = Modifier.weight(1f)) {
+                    when (tab) {
+                        0 -> SubtitlePane(
+                            state = subtitleState,
+                            positionMs = positionMs,
+                            onSeek = onSeek,
+                            onStartTranslation = onStartTranslation,
+                        )
+                        else -> AudioTrackPane(audioTracks, onSelectTrack)
+                    }
+                }
+                HorizontalDivider(color = IinaDivider, thickness = 0.5.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    TextButton(onClick = onLoadSubtitle) { Text("加载字幕") }
+                    TextButton(onClick = onToggleLiveTranscription) {
+                        Text(if (liveTranscribing) "停止识别" else "语音转字幕")
+                    }
+                    TextButton(onClick = onOpenSettings) { Text("设置") }
                 }
             }
         }

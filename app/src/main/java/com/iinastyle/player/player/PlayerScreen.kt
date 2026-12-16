@@ -129,6 +129,8 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                 speed = ui.playbackSpeed,
                 subtitlesEnabled = ui.subtitlesEnabled,
                 translationEnabled = ui.translationEnabled,
+                liveTranscribing = ui.liveTranscribing,
+                onToggleLiveTranscription = viewModel::toggleLiveTranscription,
                 onTogglePlay = viewModel::togglePlay,
                 onSeek = viewModel::seekTo,
                 onSpeedClick = {
@@ -142,9 +144,7 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                 },
                 onToggleSubtitles = viewModel::toggleSubtitles,
                 onToggleTranslation = viewModel::toggleTranslation,
-                onLoadSubtitle = { subtitlePicker.launch(arrayOf("*/*")) },
                 onOpenSidebar = viewModel::toggleSidebar,
-                onOpenSettings = { viewModel.showSettings(true) },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
 
@@ -156,6 +156,10 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                 onSeek = viewModel::seekTo,
                 onSelectTrack = viewModel::selectAudioTrack,
                 onStartTranslation = viewModel::startTranslation,
+                onLoadSubtitle = { subtitlePicker.launch(arrayOf("*/*")) },
+                onOpenSettings = { viewModel.showSettings(true) },
+                onToggleLiveTranscription = viewModel::toggleLiveTranscription,
+                liveTranscribing = ui.liveTranscribing,
                 onDismiss = viewModel::toggleSidebar,
             )
 

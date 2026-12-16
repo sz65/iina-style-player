@@ -18,10 +18,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicNone
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,14 +48,14 @@ fun Osc(
     speed: Float,
     subtitlesEnabled: Boolean,
     translationEnabled: Boolean,
+    liveTranscribing: Boolean,
+    onToggleLiveTranscription: () -> Unit,
     onTogglePlay: () -> Unit,
     onSeek: (Long) -> Unit,
     onSpeedClick: () -> Unit,
     onToggleSubtitles: () -> Unit,
     onToggleTranslation: () -> Unit,
-    onLoadSubtitle: () -> Unit,
     onOpenSidebar: () -> Unit,
-    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -104,11 +104,11 @@ fun Osc(
                             color = Color.White,
                         )
                     }
-                    IconButton(onClick = onLoadSubtitle) {
+                    IconButton(onClick = onToggleLiveTranscription) {
                         Icon(
-                            Icons.Default.Subtitles,
-                            contentDescription = "加载字幕文件",
-                            tint = Color.White,
+                            if (liveTranscribing) Icons.Default.Mic else Icons.Default.MicNone,
+                            contentDescription = if (liveTranscribing) "停止语音识别" else "语音识别字幕",
+                            tint = if (liveTranscribing) IinaAccent else Color.White,
                         )
                     }
                     IconButton(onClick = onToggleSubtitles) {
@@ -127,9 +127,6 @@ fun Osc(
                     }
                     IconButton(onClick = onOpenSidebar) {
                         Icon(Icons.Default.Menu, contentDescription = "侧边栏", tint = Color.White)
-                    }
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "设置", tint = Color.White)
                     }
                 }
             }

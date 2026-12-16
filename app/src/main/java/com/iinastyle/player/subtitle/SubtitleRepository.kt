@@ -44,6 +44,7 @@ class SubtitleRepository(
 
     private var translateJob: Job? = null
     private var settings: TranslatorSettings = TranslatorSettings()
+    private var nextLiveIndex = 1_000_000
 
     fun updateSettings(value: TranslatorSettings) {
         settings = value
@@ -156,6 +157,20 @@ class SubtitleRepository(
 
     private fun cacheKey(text: String): String =
         TranslationCache.key(text, settings.model, settings.targetLanguage)
+
+    /** 追加一条 ASR 实时字幕，并立即翻译该条，不等待整批任务。 */
+    fun appendLiveCue(startMs: Long, endMs: Long, text: String) {
+        if (text.isBlank()) return
+        val index = nextLiveIndex++
+        val cue = SubtitleCue(index, startMs, endMs.coerceAtLeast(startMs + 500), text.trim())
+        _state.update { current ->
+            val cues = (current.cues.filterNot { it.index == index } + cue).sortedBy { it.startMs }
+            current.copy(cues = cues, fileName = current.fileName.ifBlank { "实时语音识别" })
+        }
+        if (settings.apiKey.isNotBlank()) {
+            scope.launch { runCatching { translateBatch(listOf(cue)) } }
+        }
+    }
 
     fun currentCue(positionMs: Long): SubtitleCue? {
         val cues = _state.value.cues

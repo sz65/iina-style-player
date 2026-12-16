@@ -9,7 +9,13 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import com.iinastyle.player.asr.AsrAudioCapturer
+import com.iinastyle.player.asr.AsrClient
+import com.iinastyle.player.asr.AsrSegment
 import com.iinastyle.player.data.SettingsRepository
 import com.iinastyle.player.data.TranslatorSettings
 import com.iinastyle.player.subtitle.SubtitleParser
@@ -49,6 +55,7 @@ data class PlayerUiState(
     val translationEnabled: Boolean = true,
     val playbackSpeed: Float = 1f,
     val audioTracks: List<AudioTrackInfo> = emptyList(),
+    val liveTranscribing: Boolean = false,
     val message: String? = null,
 )
 
@@ -65,7 +72,23 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _ui = MutableStateFlow(PlayerUiState())
     val ui: StateFlow<PlayerUiState> = _ui.asStateFlow()
 
-    val player: ExoPlayer = ExoPlayer.Builder(application).build().apply {
+    private val asrClient = AsrClient()
+    private val audioCapturer = AsrAudioCapturer { pcm ->
+        if (_ui.value.liveTranscribing) asrClient.sendPcm(pcm)
+    }
+
+    private val renderersFactory = object : DefaultRenderersFactory(application) {
+        override fun buildAudioSink(
+            context: android.content.Context,
+            enableFloatOutput: Boolean,
+            enableAudioTrackPlaybackParams: Boolean,
+            enableOffload: Boolean,
+        ): AudioSink = DefaultAudioSink.Builder(context)
+            .setAudioProcessors(arrayOf(audioCapturer.processor))
+            .build()
+    }
+
+    val player: ExoPlayer = ExoPlayer.Builder(application, renderersFactory).build().apply {
         addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _ui.value = _ui.value.copy(isPlaying = isPlaying)
@@ -94,6 +117,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun openVideo(uri: Uri, title: String? = null) {
+        stopLiveTranscription()
         subtitleRepository.clear()
         _ui.value = _ui.value.copy(
             videoUri = uri,
@@ -133,7 +157,60 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun seekTo(positionMs: Long) {
         player.seekTo(positionMs.coerceIn(0, player.duration.coerceAtLeast(0)))
+        // 跳转后旧音频窗口已失效，重置流时间，避免识别结果落到旧时间轴。
+        audioCapturer.reset()
         _ui.value = _ui.value.copy(positionMs = positionMs)
+    }
+
+    fun toggleLiveTranscription() {
+        if (_ui.value.liveTranscribing) stopLiveTranscription() else startLiveTranscription()
+    }
+
+    fun startLiveTranscription() {
+        val serverUrl = settings.value.asrServerUrl
+        if (serverUrl.isBlank()) {
+            _ui.value = _ui.value.copy(message = "请先在设置中填写 ASR 服务地址", settingsVisible = true)
+            return
+        }
+        if (player.mediaItemCount == 0) {
+            _ui.value = _ui.value.copy(message = "请先打开视频")
+            return
+        }
+        subtitleRepository.clear()
+        audioCapturer.reset()
+        audioCapturer.enabled = true
+        asrClient.connect(serverUrl, object : AsrClient.Listener {
+            override fun onReady() {
+                _ui.value = _ui.value.copy(liveTranscribing = true, message = "语音识别已连接，正在转写播放音频")
+            }
+
+            override fun onSegment(segment: AsrSegment) {
+                // 服务端时间戳来自音频流，播放位置与流位置的差值即为映射偏移。
+                val offset = player.currentPosition - audioCapturer.streamPositionMs()
+                subtitleRepository.appendLiveCue(
+                    startMs = (segment.startMs + offset).coerceAtLeast(0),
+                    endMs = (segment.endMs + offset).coerceAtLeast(0),
+                    text = segment.text,
+                )
+            }
+
+            override fun onError(message: String) {
+                _ui.value = _ui.value.copy(liveTranscribing = false, message = message)
+                audioCapturer.enabled = false
+            }
+
+            override fun onClosed() {
+                _ui.value = _ui.value.copy(liveTranscribing = false)
+                audioCapturer.enabled = false
+            }
+        })
+        _ui.value = _ui.value.copy(message = "正在连接语音识别服务…")
+    }
+
+    fun stopLiveTranscription() {
+        audioCapturer.enabled = false
+        asrClient.close()
+        _ui.value = _ui.value.copy(liveTranscribing = false)
     }
 
     fun seekRelative(deltaMs: Long) = seekTo(player.currentPosition + deltaMs)
@@ -236,6 +313,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     override fun onCleared() {
         ticker?.cancel()
+        stopLiveTranscription()
         subtitleRepository.close()
         player.release()
         super.onCleared()

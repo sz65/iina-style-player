@@ -27,6 +27,7 @@ data class TranslatorSettings(
     val concurrency: Int = 3,
     val batchSize: Int = 10,
     val fontSizeSp: Int = 20,
+    val asrServerUrl: String = "http://192.168.1.100:8000",
 )
 
 class SettingsRepository(private val context: Context) {
@@ -42,6 +43,7 @@ class SettingsRepository(private val context: Context) {
         val concurrency = intPreferencesKey("translate_concurrency")
         val batchSize = intPreferencesKey("translate_batch_size")
         val fontSizeSp = intPreferencesKey("subtitle_font_size")
+        val asrServerUrl = stringPreferencesKey("asr_server_url")
     }
 
     val settings: Flow<TranslatorSettings> = context.dataStore.data.map { p ->
@@ -56,6 +58,7 @@ class SettingsRepository(private val context: Context) {
             concurrency = (p[Keys.concurrency] ?: 3).coerceIn(1, 8),
             batchSize = (p[Keys.batchSize] ?: 10).coerceIn(1, 30),
             fontSizeSp = (p[Keys.fontSizeSp] ?: 20).coerceIn(12, 40),
+            asrServerUrl = p[Keys.asrServerUrl] ?: "http://192.168.1.100:8000",
         )
     }
 
@@ -72,6 +75,7 @@ class SettingsRepository(private val context: Context) {
             p[Keys.concurrency] = updated.concurrency.coerceIn(1, 8)
             p[Keys.batchSize] = updated.batchSize.coerceIn(1, 30)
             p[Keys.fontSizeSp] = updated.fontSizeSp.coerceIn(12, 40)
+            p[Keys.asrServerUrl] = updated.asrServerUrl.trim().trimEnd('/')
         }
     }
 }

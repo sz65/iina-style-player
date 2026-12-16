@@ -11,3 +11,7 @@ app/build/
 app/release/
 *.keystore
 !debug.keystore
+__pycache__/
+*.pyc
+.venv/
+server/models/
