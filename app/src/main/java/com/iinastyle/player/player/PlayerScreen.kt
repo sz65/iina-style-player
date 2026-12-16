@@ -1,0 +1,182 @@
+package com.iinastyle.player.player
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import com.iinastyle.player.PlayerViewModel
+import com.iinastyle.player.settings.SettingsScreen
+import com.iinastyle.player.sidebar.SidebarDrawer
+import com.iinastyle.player.subtitle.SubtitleOverlay
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+fun PlayerScreen(viewModel: PlayerViewModel) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val subtitle by viewModel.subtitleState.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val subtitlePicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri -> uri?.let(viewModel::loadSubtitle) }
+
+    LaunchedEffect(ui.message) {
+        ui.message?.let {
+            snackbar.showSnackbar(it)
+            viewModel.consumeMessage()
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> viewModel.player.pause()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    BackHandler(enabled = ui.settingsVisible || ui.sidebarVisible) {
+        when {
+            ui.settingsVisible -> viewModel.showSettings(false)
+            else -> viewModel.toggleSidebar()
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        containerColor = Color.Black,
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .background(Color.Black)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { viewModel.toggleControls() },
+        ) {
+            AndroidView(
+                factory = { context ->
+                    PlayerView(context).apply {
+                        useController = false
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        // 字幕统一由 Compose 层渲染，避免与 PlayerView 内置字幕重复。
+                        subtitleView?.visibility = android.view.View.GONE
+                        player = viewModel.player
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            if (ui.videoUri == null) {
+                Text(
+                    "从首页选择视频开始播放",
+                    color = Color.White.copy(alpha = 0.6f),
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+
+            val cue = if (ui.subtitlesEnabled) {
+                subtitle.cues.firstOrNull { it.contains(ui.positionMs) }
+            } else null
+
+            if (ui.subtitlesEnabled) {
+                SubtitleOverlay(
+                    cue = cue,
+                    translated = cue?.let { subtitle.translations[it.index] },
+                    showOriginal = settings.bilingual || !ui.translationEnabled,
+                    showTranslation = ui.translationEnabled,
+                    fontSizeSp = settings.fontSizeSp,
+                    bottomPadding = if (ui.controlsVisible) 110.dp else 28.dp,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+
+            Osc(
+                visible = ui.controlsVisible,
+                isPlaying = ui.isPlaying,
+                positionMs = ui.positionMs,
+                durationMs = ui.durationMs,
+                bufferedMs = ui.bufferedMs,
+                speed = ui.playbackSpeed,
+                subtitlesEnabled = ui.subtitlesEnabled,
+                translationEnabled = ui.translationEnabled,
+                onTogglePlay = viewModel::togglePlay,
+                onSeek = viewModel::seekTo,
+                onSpeedClick = {
+                    val next = when (ui.playbackSpeed) {
+                        1f -> 1.25f
+                        1.25f -> 1.5f
+                        1.5f -> 2f
+                        else -> 1f
+                    }
+                    viewModel.setSpeed(next)
+                },
+                onToggleSubtitles = viewModel::toggleSubtitles,
+                onToggleTranslation = viewModel::toggleTranslation,
+                onLoadSubtitle = { subtitlePicker.launch(arrayOf("*/*")) },
+                onOpenSidebar = viewModel::toggleSidebar,
+                onOpenSettings = { viewModel.showSettings(true) },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+
+            SidebarDrawer(
+                visible = ui.sidebarVisible,
+                subtitleState = subtitle,
+                audioTracks = ui.audioTracks,
+                positionMs = ui.positionMs,
+                onSeek = viewModel::seekTo,
+                onSelectTrack = viewModel::selectAudioTrack,
+                onStartTranslation = viewModel::startTranslation,
+                onDismiss = viewModel::toggleSidebar,
+            )
+
+            if (ui.settingsVisible) {
+                SurfaceSettings(viewModel = viewModel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SurfaceSettings(viewModel: PlayerViewModel) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        SettingsScreen(
+            settings = viewModel.settings.collectAsStateWithLifecycle().value,
+            onChange = viewModel::updateSettings,
+            onClose = { viewModel.showSettings(false) },
+        )
+    }
+}
