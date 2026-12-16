@@ -54,6 +54,7 @@ fun SidebarDrawer(
     onToggleLiveTranscription: () -> Unit,
     liveTranscribing: Boolean,
     offlineSubtitleLoaded: Boolean,
+    drawerWidth: androidx.compose.ui.unit.Dp,
     onExportSubtitle: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -69,7 +70,7 @@ fun SidebarDrawer(
         Surface(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .width(320.dp)
+                .width(drawerWidth)
                 .fillMaxHeight(),
             color = IinaSidebar,
         ) {

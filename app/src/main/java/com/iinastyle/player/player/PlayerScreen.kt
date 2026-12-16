@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +32,7 @@ import com.iinastyle.player.PlayerViewModel
 import com.iinastyle.player.settings.SettingsScreen
 import com.iinastyle.player.sidebar.SidebarDrawer
 import com.iinastyle.player.subtitle.SubtitleOverlay
+import com.iinastyle.player.subtitle.selectVisibleCue
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
@@ -76,7 +78,7 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
         snackbarHost = { SnackbarHost(snackbar) },
         containerColor = Color.Black,
     ) { padding ->
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -86,6 +88,7 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                     indication = null,
                 ) { viewModel.toggleControls() },
         ) {
+            val drawerWidth = minOf(320.dp, maxWidth * 0.72f)
             AndroidView(
                 factory = { context ->
                     PlayerView(context).apply {
@@ -108,7 +111,7 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
             }
 
             val cue = if (ui.subtitlesEnabled) {
-                subtitle.cues.firstOrNull { it.contains(ui.positionMs) }
+                selectVisibleCue(subtitle, ui.positionMs, ui.liveTranscribing)
             } else null
 
             if (ui.subtitlesEnabled) {
@@ -119,7 +122,9 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                     showTranslation = ui.translationEnabled,
                     fontSizeSp = settings.fontSizeSp,
                     bottomPadding = if (ui.controlsVisible) 132.dp else 28.dp,
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(end = if (ui.sidebarVisible) drawerWidth else 0.dp),
                 )
             }
 
@@ -148,7 +153,9 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                 onToggleSubtitles = viewModel::toggleSubtitles,
                 onToggleTranslation = viewModel::toggleTranslation,
                 onOpenSidebar = viewModel::toggleSidebar,
-                modifier = Modifier.align(Alignment.BottomCenter),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(end = if (ui.sidebarVisible) drawerWidth else 0.dp),
             )
 
             SidebarDrawer(
@@ -164,6 +171,7 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                 onToggleLiveTranscription = viewModel::toggleLiveTranscription,
                 liveTranscribing = ui.liveTranscribing,
                 offlineSubtitleLoaded = ui.offlineSubtitleLoaded,
+                drawerWidth = drawerWidth,
                 onExportSubtitle = {
                     if (subtitle.cues.isEmpty()) {
                         viewModel.showMessage("暂无可导出的字幕")
