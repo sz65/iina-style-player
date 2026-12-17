@@ -42,7 +42,14 @@ jobs:
           gomobile init
           cd "$RUNNER_TEMP/gopeed"
           go get -tool golang.org/x/mobile/cmd/gobind
-          gomobile bind -target=android -androidapi=26 -o "$GITHUB_WORKSPACE/app/libs/gopeed.aar" ./bind/mobile
+          if ! gomobile bind -target=android/arm64,android/amd64 -androidapi=26 -o "$GITHUB_WORKSPACE/app/libs/gopeed.aar" ./bind/mobile >"$RUNNER_TEMP/gomobile.log" 2>&1; then
+            cat "$RUNNER_TEMP/gomobile.log"
+            tail -12 "$RUNNER_TEMP/gomobile.log" | while IFS= read -r line; do
+              printf '::error::%s\n' "${line//'%'/'%25'}"
+            done
+            exit 1
+          fi
+          tail -40 "$RUNNER_TEMP/gomobile.log"
 
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
