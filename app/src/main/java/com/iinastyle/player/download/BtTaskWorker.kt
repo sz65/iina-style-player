@@ -9,6 +9,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.delay
+import java.io.File
 
 /** BT 的进度由 Gopeed 引擎提供，Worker 负责前台保活和同步到统一任务中心。 */
 class BtTaskWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
