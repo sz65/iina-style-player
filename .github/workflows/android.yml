@@ -32,15 +32,26 @@ jobs:
         shell: bash
         env:
           GOPEED_REF: 7b48514fb3a9c1bb2fd16b0a9c751f6919716c34
+          ANET_REF: 5501d401a269290292909e6cc75f105571f97cfa
         run: |
           set -euo pipefail
           go install golang.org/x/mobile/cmd/gomobile@latest
           export PATH="$(go env GOPATH)/bin:$PATH"
           git clone --filter=blob:none --no-checkout https://github.com/GopeedLab/gopeed.git "$RUNNER_TEMP/gopeed"
           git -C "$RUNNER_TEMP/gopeed" checkout "$GOPEED_REF"
+          git clone --filter=blob:none --no-checkout https://github.com/wlynxg/anet.git "$RUNNER_TEMP/anet"
+          git -C "$RUNNER_TEMP/anet" checkout "$ANET_REF"
+          # Go 1.27 不再允许 anet 链接 net.zoneCache。仅移除内部链接，保留其本地缓存实现。
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("$RUNNER_TEMP/anet/interface_android.go")
+          lines = path.read_text().splitlines()
+          path.write_text("\n".join(line for line in lines if not line.strip().startswith("//go:linkname zoneCache")) + "\n")
+          PY
           mkdir -p app/libs
           gomobile init
           cd "$RUNNER_TEMP/gopeed"
+          go mod edit -replace github.com/wlynxg/anet="$RUNNER_TEMP/anet"
           go get -tool golang.org/x/mobile/cmd/gobind
           if ! gomobile bind -target=android/arm64,android/amd64 -androidapi=26 -o "$GITHUB_WORKSPACE/app/libs/gopeed.aar" ./bind/mobile >"$RUNNER_TEMP/gomobile.log" 2>&1; then
             cat "$RUNNER_TEMP/gomobile.log"
