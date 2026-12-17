@@ -152,6 +152,17 @@ class GopeedEngine(private val context: Context) {
         }
     }
 
+    suspend fun convertToMp4(input: File, output: File) = withContext(Dispatchers.IO) {
+        runCatching {
+            engineClass().getMethod("convertToMP4", String::class.java, String::class.java)
+                .invoke(null, input.absolutePath, output.absolutePath)
+        }.onFailure { error ->
+            val cause = if (error is java.lang.reflect.InvocationTargetException) error.targetException else error
+            throw IllegalStateException("MP4 转封装失败: ${cause.message}", cause)
+        }
+        Unit
+    }
+
     private fun engineClass(): Class<*> = Class.forName("libgopeed.Libgopeed")
 
     private fun callStaticNumber(name: String, argument: String): Int = runCatching {
@@ -164,6 +175,6 @@ class GopeedEngine(private val context: Context) {
 
     private fun isVideoName(name: String): Boolean {
         val extension = name.substringAfterLast('.', "").lowercase()
-        return extension in setOf("mp4", "mkv", "avi", "mov", "webm", "m4v", "mpg", "mpeg", "flv")
+        return extension in setOf("mp4", "mkv", "avi", "mov", "webm", "m4v", "mpg", "mpeg", "flv", "ts", "m2ts")
     }
 }

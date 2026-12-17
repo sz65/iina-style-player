@@ -25,7 +25,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             store.initialize()
             // 进程重建后重新挂接 BT 进度 Worker，Gopeed 自身恢复未完成任务。
-            store.tasks.value.filter { it.isBt && it.isActive }.forEach { enqueue(it.id) }
+            store.tasks.value.filter { it.usesGopeed && it.isActive }.forEach { enqueue(it.id) }
         }
     }
 
@@ -40,16 +40,17 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             "downloads",
         )
         val isBt = DownloadNames.isMagnet(rawUrl)
+        val isHls = !isBt && DownloadNames.isHlsUrl(rawUrl)
         val task = DownloadTask(
             id = id,
             url = rawUrl.trim(),
             fileName = name,
-            filePath = if (isBt) File(directory, "$id.pending").path else File(directory, "${id.take(8)}-$name").path,
-            protocol = if (isBt) "bt" else "http",
+            filePath = if (isBt || isHls) File(directory, "$id.pending").path else File(directory, "${id.take(8)}-$name").path,
+            protocol = if (isBt) "bt" else if (isHls) "hls" else "http",
         )
         viewModelScope.launch {
             store.upsert(task)
-            if (isBt) {
+            if (isBt || isHls) {
                 runCatching { engine.createTask(task.url) }
                     .onSuccess { engineId ->
                         store.update(id) { it.copy(engineTaskId = engineId) }
@@ -68,26 +69,28 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     fun pause(id: String) = viewModelScope.launch {
         val task = store.tasks.value.firstOrNull { it.id == id }
         store.update(id) { it.copy(status = DownloadStatus.PAUSED, bytesPerSecond = 0) }
-        if (task?.isBt == true) task.engineTaskId?.let { runCatching { engine.pause(it) } }
+        if (task?.usesGopeed == true) task.engineTaskId?.let { runCatching { engine.pause(it) } }
         workManager.cancelUniqueWork(workName(id))
     }
 
     fun resume(id: String) = viewModelScope.launch {
         val task = store.tasks.value.firstOrNull { it.id == id }
         store.update(id) { it.copy(status = DownloadStatus.QUEUED, error = null) }
-        if (task?.isBt == true) task.engineTaskId?.let { runCatching { engine.resume(it) } }
+        if (task?.usesGopeed == true && task.conversionState == "none") {
+            task.engineTaskId?.let { runCatching { engine.resume(it) } }
+        }
         enqueue(id)
     }
 
     fun cancel(id: String) = viewModelScope.launch {
         val task = store.tasks.value.firstOrNull { it.id == id }
         store.update(id) { it.copy(status = DownloadStatus.CANCELED, bytesPerSecond = 0) }
-        if (task?.isBt == true) task.engineTaskId?.let { runCatching { engine.pause(it) } }
+        if (task?.usesGopeed == true) task.engineTaskId?.let { runCatching { engine.pause(it) } }
         workManager.cancelUniqueWork(workName(id))
     }
 
     fun delete(task: DownloadTask, deleteFile: Boolean = true) = viewModelScope.launch {
-        if (task.isBt) task.engineTaskId?.let { runCatching { engine.delete(it) } }
+        if (task.isBt || task.isHls) task.engineTaskId?.let { runCatching { engine.delete(it) } }
         workManager.cancelUniqueWork(workName(task.id))
         store.remove(task.id)
         if (deleteFile) runCatching { File(task.filePath).delete() }
@@ -101,7 +104,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
 
     private fun enqueue(id: String) {
         val task = store.tasks.value.firstOrNull { it.id == id } ?: return
-        val workerClass = if (task.isBt) BtTaskWorker::class.java else DownloadWorker::class.java
+        val workerClass = if (task.usesGopeed) BtTaskWorker::class.java else DownloadWorker::class.java
         val request = androidx.work.OneTimeWorkRequest.Builder(workerClass)
             .setInputData(workDataOf(DownloadWorker.KEY_TASK_ID to id))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())

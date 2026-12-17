@@ -28,6 +28,14 @@ class DownloadTaskTest {
     }
 
     @Test
+    fun `m3u8 uses hls and output has mp4 extension`() {
+        assertTrue(DownloadNames.isHlsUrl("https://example.com/vod/index.m3u8?token=1"))
+        assertFalse(DownloadNames.isHlsUrl("https://example.com/video.mp4"))
+        assertEquals("index.mp4", DownloadNames.mp4Name("index.m3u8"))
+        assertEquals("merged.mp4", DownloadNames.mp4Name("merged.ts"))
+    }
+
+    @Test
     fun `content range determines total size`() {
         assertEquals(1000L, DownloadWorker.parseTotalBytes("bytes 100-999/1000", 900, 100))
         assertEquals(1000L, DownloadWorker.parseTotalBytes(null, 900, 100))

@@ -41,13 +41,7 @@ class BtTaskWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
                 }
                 setForeground(foregroundInfo(store.tasks.value.first { it.id == id }))
                 when (appStatus) {
-                    DownloadStatus.COMPLETED -> {
-                        val playable = engine.playableFile(engineId)
-                        store.update(id) {
-                            it.copy(filePath = playable?.absolutePath ?: it.filePath, bytesPerSecond = 0)
-                        }
-                        return Result.success()
-                    }
+                    DownloadStatus.COMPLETED -> return completeEngineTask(id)
                     DownloadStatus.FAILED -> return Result.failure()
                     DownloadStatus.PAUSED, DownloadStatus.CANCELED -> return Result.success()
                     else -> delay(1000)
@@ -58,22 +52,69 @@ class BtTaskWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
             if (latest?.status == DownloadStatus.PAUSED || latest?.status == DownloadStatus.CANCELED) {
                 return Result.success()
             } else {
-                store.update(id) { it.copy(status = DownloadStatus.FAILED, error = error.message) }
+                store.update(id) {
+                    it.copy(status = DownloadStatus.FAILED, error = error.message, conversionState = if (it.isHls) "failed" else it.conversionState)
+                }
                 return Result.failure()
             }
         }
     }
 
+    private suspend fun completeEngineTask(id: String): Result {
+        val task = store.tasks.value.firstOrNull { it.id == id } ?: return Result.success()
+        val engineId = task.engineTaskId ?: return Result.failure()
+        val source = engine.playableFile(engineId) ?: error("下载完成，但没有找到可播放的视频文件")
+        store.update(id) { it.copy(filePath = source.absolutePath, bytesPerSecond = 0) }
+
+        var output = source
+        if (task.isHls && task.conversionState != "done") {
+            output = File(source.parentFile, DownloadNames.mp4Name(source.name))
+            if (!output.exists() || output.length() == 0L) {
+                store.update(id) {
+                    it.copy(status = DownloadStatus.CONVERTING, conversionState = "converting", bytesPerSecond = 0)
+                }
+                setForeground(foregroundInfo(store.tasks.value.first { it.id == id }))
+                engine.convertToMp4(source, output)
+            }
+        }
+
+        val latest = store.tasks.value.firstOrNull { it.id == id } ?: return Result.success()
+        // 原生转换不可中途挂起；若用户已暂停，只保存产物，不擅自改成完成。
+        if (latest.status == DownloadStatus.PAUSED || latest.status == DownloadStatus.CANCELED) {
+            store.update(id) {
+                it.copy(filePath = output.absolutePath, conversionState = if (it.isHls) "done" else it.conversionState)
+            }
+            return Result.success()
+        }
+        store.update(id) {
+            it.copy(
+                filePath = output.absolutePath,
+                fileName = if (it.isHls) DownloadNames.mp4Name(it.fileName) else it.fileName,
+                downloadedBytes = output.length(),
+                totalBytes = output.length(),
+                bytesPerSecond = 0,
+                status = DownloadStatus.COMPLETED,
+                conversionState = if (it.isHls) "done" else it.conversionState,
+                error = null,
+            )
+        }
+        return Result.success()
+    }
+
     private fun foregroundInfo(task: DownloadTask): ForegroundInfo {
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "BT 下载", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "BT / HLS 下载", NotificationManager.IMPORTANCE_LOW))
+        val statusText = when (task.status) {
+            DownloadStatus.CONVERTING -> "正在无损转换为 MP4"
+            else -> "${if (task.isHls) "HLS" else "BT"} ${(task.progress * 100).toInt()}% · ${DownloadNames.formatBytes(task.bytesPerSecond)}/s"
+        }
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(task.fileName)
-            .setContentText("BT ${(task.progress * 100).toInt()}% · ${DownloadNames.formatBytes(task.bytesPerSecond)}/s")
+            .setContentText(statusText)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
-            .setProgress(100, (task.progress * 100).toInt(), task.totalBytes <= 0)
+            .setProgress(100, (task.progress * 100).toInt(), task.status == DownloadStatus.CONVERTING || task.totalBytes <= 0)
             .build()
         return ForegroundInfo(task.id.hashCode(), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }

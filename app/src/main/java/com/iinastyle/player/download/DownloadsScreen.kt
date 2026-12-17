@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -82,7 +83,7 @@ fun DownloadsScreen(
                     modifier = Modifier.padding(top = 18.dp),
                 )
                 Text(
-                    "HTTP / HTTPS / magnet · 后台下载与断点续传",
+                    "HTTP / HTTPS / magnet / m3u8 · 下载与自动转 MP4",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -94,7 +95,7 @@ fun DownloadsScreen(
                         TextField(
                             value = url,
                             onValueChange = { url = it; validationError = null },
-                            placeholder = { Text("粘贴视频直链或 magnet 链接") },
+                            placeholder = { Text("粘贴视频直链、magnet 或 m3u8 地址") },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
                             colors = TextFieldDefaults.colors(
@@ -191,6 +192,7 @@ private fun DownloadTaskCard(
                         when {
                             task.status == DownloadStatus.COMPLETED -> Icons.Default.CheckCircle
                             task.status == DownloadStatus.FAILED -> Icons.Default.ErrorOutline
+                            task.isHls -> Icons.Default.Autorenew
                             task.isBt -> Icons.Default.Link
                             else -> Icons.Default.Download
                         },
@@ -215,6 +217,9 @@ private fun DownloadTaskCard(
                     DownloadStatus.COMPLETED -> IconButton(onClick = onPlay) {
                         Icon(Icons.Default.PlayArrow, contentDescription = "播放", tint = IinaAccent)
                     }
+                    DownloadStatus.CONVERTING -> IconButton(onClick = {}, enabled = false) {
+                        Icon(Icons.Default.Autorenew, contentDescription = "正在转换", tint = IinaAccent)
+                    }
                     else -> IconButton(onClick = onResume) {
                         Icon(Icons.Default.PlayArrow, contentDescription = "继续", tint = IinaAccent)
                     }
@@ -224,11 +229,16 @@ private fun DownloadTaskCard(
                 }
             }
             Text(
-                (if (task.isBt) "BT · " else "") + when (task.status) {
+                when {
+                    task.isHls -> "HLS · "
+                    task.isBt -> "BT · "
+                    else -> ""
+                } + when (task.status) {
                     DownloadStatus.DOWNLOADING -> "下载中"
                     DownloadStatus.QUEUED -> "等待网络"
                     DownloadStatus.PAUSED -> "已暂停 · 可断点续传"
-                    DownloadStatus.COMPLETED -> "已完成 · 点击播放"
+                    DownloadStatus.CONVERTING -> "正在转换为 MP4 · 无损封装"
+                    DownloadStatus.COMPLETED -> if (task.isHls) "已完成 · MP4 · 点击播放" else "已完成 · 点击播放"
                     DownloadStatus.CANCELED -> "已取消"
                     DownloadStatus.FAILED -> task.error ?: "下载失败"
                 },
@@ -238,7 +248,11 @@ private fun DownloadTaskCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(10.dp))
-            LinearProgressIndicator(progress = task.progress, modifier = Modifier.fillMaxWidth())
+            if (task.status == DownloadStatus.CONVERTING) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else {
+                LinearProgressIndicator(progress = task.progress, modifier = Modifier.fillMaxWidth())
+            }
             Spacer(Modifier.height(6.dp))
             Row {
                 Text(

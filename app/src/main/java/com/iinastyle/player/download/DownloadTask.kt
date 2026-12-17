@@ -3,7 +3,7 @@ package com.iinastyle.player.download
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class DownloadStatus { QUEUED, DOWNLOADING, PAUSED, COMPLETED, FAILED, CANCELED }
+enum class DownloadStatus { QUEUED, DOWNLOADING, PAUSED, CONVERTING, COMPLETED, FAILED, CANCELED }
 
 @Serializable
 data class DownloadTask(
@@ -18,12 +18,15 @@ data class DownloadTask(
     val error: String? = null,
     val protocol: String = "http",
     val engineTaskId: String? = null,
+    val conversionState: String = "none",
     val createdAt: Long = System.currentTimeMillis(),
 ) {
     val progress: Float
         get() = if (totalBytes > 0) (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f
     val isActive: Boolean get() = status == DownloadStatus.QUEUED || status == DownloadStatus.DOWNLOADING
     val isBt: Boolean get() = protocol == "bt"
+    val isHls: Boolean get() = protocol == "hls"
+    val usesGopeed: Boolean get() = isBt || isHls
 }
 
 object DownloadNames {
@@ -41,6 +44,16 @@ object DownloadNames {
     }
 
     fun isMagnet(rawUrl: String): Boolean = rawUrl.trim().startsWith("magnet:", ignoreCase = true)
+
+    fun isHlsUrl(rawUrl: String): Boolean {
+        val path = runCatching { java.net.URI(rawUrl.trim()).path }.getOrNull().orEmpty()
+        return path.endsWith(".m3u8", ignoreCase = true)
+    }
+
+    fun mp4Name(fileName: String): String {
+        val base = fileName.substringBeforeLast('.').ifBlank { fileName }
+        return "$base.mp4"
+    }
 
     fun fromMagnet(rawUrl: String): String {
         val displayName = rawUrl.substringAfter('?', "").split('&')
