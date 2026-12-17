@@ -41,6 +41,7 @@ jobs:
           mkdir -p app/libs
           gomobile init
           cd "$RUNNER_TEMP/gopeed"
+          go get -tool golang.org/x/mobile/cmd/gobind
           gomobile bind -target=android -androidapi=26 -o "$GITHUB_WORKSPACE/app/libs/gopeed.aar" ./bind/mobile
 
       - name: Unit tests
