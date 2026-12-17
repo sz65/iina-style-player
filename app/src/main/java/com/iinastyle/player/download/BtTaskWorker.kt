@@ -20,7 +20,7 @@ class BtTaskWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
         store.initialize()
         val task = store.tasks.value.firstOrNull { it.id == id } ?: return Result.success()
         val engineId = task.engineTaskId ?: return Result.failure()
-        return try {
+        try {
             setForeground(foregroundInfo(task))
             while (true) {
                 val status = engine.status(engineId)
@@ -56,10 +56,10 @@ class BtTaskWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
         } catch (error: Exception) {
             val latest = store.tasks.value.firstOrNull { it.id == id }
             if (latest?.status == DownloadStatus.PAUSED || latest?.status == DownloadStatus.CANCELED) {
-                Result.success()
+                return Result.success()
             } else {
                 store.update(id) { it.copy(status = DownloadStatus.FAILED, error = error.message) }
-                Result.failure()
+                return Result.failure()
             }
         }
     }
