@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
@@ -81,7 +82,7 @@ fun DownloadsScreen(
                     modifier = Modifier.padding(top = 18.dp),
                 )
                 Text(
-                    "HTTP / HTTPS 视频直链 · 断点续传",
+                    "HTTP / HTTPS / magnet · 后台下载与断点续传",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -93,7 +94,7 @@ fun DownloadsScreen(
                         TextField(
                             value = url,
                             onValueChange = { url = it; validationError = null },
-                            placeholder = { Text("粘贴视频下载地址") },
+                            placeholder = { Text("粘贴视频直链或 magnet 链接") },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
                             colors = TextFieldDefaults.colors(
@@ -187,9 +188,10 @@ private fun DownloadTaskCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(color = IinaDeepGreen, shape = RoundedCornerShape(10.dp)) {
                     Icon(
-                        when (task.status) {
-                            DownloadStatus.COMPLETED -> Icons.Default.CheckCircle
-                            DownloadStatus.FAILED -> Icons.Default.ErrorOutline
+                        when {
+                            task.status == DownloadStatus.COMPLETED -> Icons.Default.CheckCircle
+                            task.status == DownloadStatus.FAILED -> Icons.Default.ErrorOutline
+                            task.isBt -> Icons.Default.Link
                             else -> Icons.Default.Download
                         },
                         contentDescription = null,
@@ -222,7 +224,7 @@ private fun DownloadTaskCard(
                 }
             }
             Text(
-                when (task.status) {
+                (if (task.isBt) "BT · " else "") + when (task.status) {
                     DownloadStatus.DOWNLOADING -> "下载中"
                     DownloadStatus.QUEUED -> "等待网络"
                     DownloadStatus.PAUSED -> "已暂停 · 可断点续传"

@@ -16,25 +16,42 @@ data class DownloadTask(
     val status: DownloadStatus = DownloadStatus.QUEUED,
     val bytesPerSecond: Long = 0,
     val error: String? = null,
+    val protocol: String = "http",
+    val engineTaskId: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
 ) {
     val progress: Float
         get() = if (totalBytes > 0) (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f
     val isActive: Boolean get() = status == DownloadStatus.QUEUED || status == DownloadStatus.DOWNLOADING
+    val isBt: Boolean get() = protocol == "bt"
 }
 
 object DownloadNames {
     fun fromUrl(rawUrl: String): String {
+        if (isMagnet(rawUrl)) return fromMagnet(rawUrl)
         val path = runCatching { java.net.URI(rawUrl.trim()).path }.getOrNull().orEmpty()
         val candidate = path.substringAfterLast('/').substringBefore('?').ifBlank { "video_${System.currentTimeMillis()}.mp4" }
-        val sanitized = candidate.replace(Regex("""[\\/:*?"<>|\p{Cc}]"""), "_").take(120)
-        return sanitized.ifBlank { "video_${System.currentTimeMillis()}.mp4" }
+        return sanitize(candidate.ifBlank { "video_${System.currentTimeMillis()}.mp4" })
     }
 
     fun isSupportedUrl(rawUrl: String): Boolean {
+        if (isMagnet(rawUrl)) return rawUrl.contains("xt=", ignoreCase = true)
         val uri = runCatching { java.net.URI(rawUrl.trim()) }.getOrNull() ?: return false
         return (uri.scheme == "http" || uri.scheme == "https") && !uri.host.isNullOrBlank()
     }
+
+    fun isMagnet(rawUrl: String): Boolean = rawUrl.trim().startsWith("magnet:", ignoreCase = true)
+
+    fun fromMagnet(rawUrl: String): String {
+        val displayName = rawUrl.substringAfter('?', "").split('&')
+            .firstOrNull { it.startsWith("dn=", ignoreCase = true) }
+            ?.substringAfter('=')
+            ?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() }
+        return sanitize(displayName?.ifBlank { null } ?: "BT_${System.currentTimeMillis()}.task")
+    }
+
+    private fun sanitize(value: String): String =
+        value.replace(Regex("""[\\/:*?"<>|\p{Cc}]"""), "_").take(120).ifBlank { "video.task" }
 
     fun formatBytes(bytes: Long): String {
         if (bytes < 1024) return "$bytes B"

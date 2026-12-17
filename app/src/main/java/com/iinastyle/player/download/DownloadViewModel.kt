@@ -8,7 +8,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import kotlinx.coroutines.flow.StateFlow
@@ -19,15 +18,20 @@ import java.util.UUID
 class DownloadViewModel(application: Application) : AndroidViewModel(application) {
     private val store = DownloadTaskStore(application)
     private val workManager = WorkManager.getInstance(application)
+    private val engine = GopeedEngine(application)
     val tasks: StateFlow<List<DownloadTask>> = store.tasks
 
     init {
-        viewModelScope.launch { store.initialize() }
+        viewModelScope.launch {
+            store.initialize()
+            // 进程重建后重新挂接 BT 进度 Worker，Gopeed 自身恢复未完成任务。
+            store.tasks.value.filter { it.isBt && it.isActive }.forEach { enqueue(it.id) }
+        }
     }
 
     /** 返回校验错误；合法任务会立即进入队列。 */
     fun add(rawUrl: String): String? {
-        if (!DownloadNames.isSupportedUrl(rawUrl)) return "请输入有效的 HTTP 或 HTTPS 视频直链"
+        if (!DownloadNames.isSupportedUrl(rawUrl)) return "请输入有效的 HTTP、HTTPS 或 magnet 链接"
         val id = UUID.randomUUID().toString()
         val name = DownloadNames.fromUrl(rawUrl)
         val directory = File(
@@ -35,35 +39,55 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 ?: getApplication<Application>().filesDir,
             "downloads",
         )
+        val isBt = DownloadNames.isMagnet(rawUrl)
         val task = DownloadTask(
             id = id,
             url = rawUrl.trim(),
             fileName = name,
-            filePath = File(directory, "${id.take(8)}-$name").path,
+            filePath = if (isBt) File(directory, "$id.pending").path else File(directory, "${id.take(8)}-$name").path,
+            protocol = if (isBt) "bt" else "http",
         )
         viewModelScope.launch {
             store.upsert(task)
-            enqueue(task.id)
+            if (isBt) {
+                runCatching { engine.createTask(task.url) }
+                    .onSuccess { engineId ->
+                        store.update(id) { it.copy(engineTaskId = engineId) }
+                        enqueue(id)
+                    }
+                    .onFailure { error ->
+                        store.update(id) { it.copy(status = DownloadStatus.FAILED, error = error.message) }
+                    }
+            } else {
+                enqueue(id)
+            }
         }
         return null
     }
 
     fun pause(id: String) = viewModelScope.launch {
+        val task = store.tasks.value.firstOrNull { it.id == id }
         store.update(id) { it.copy(status = DownloadStatus.PAUSED, bytesPerSecond = 0) }
+        if (task?.isBt == true) task.engineTaskId?.let { runCatching { engine.pause(it) } }
         workManager.cancelUniqueWork(workName(id))
     }
 
     fun resume(id: String) = viewModelScope.launch {
+        val task = store.tasks.value.firstOrNull { it.id == id }
         store.update(id) { it.copy(status = DownloadStatus.QUEUED, error = null) }
+        if (task?.isBt == true) task.engineTaskId?.let { runCatching { engine.resume(it) } }
         enqueue(id)
     }
 
     fun cancel(id: String) = viewModelScope.launch {
+        val task = store.tasks.value.firstOrNull { it.id == id }
         store.update(id) { it.copy(status = DownloadStatus.CANCELED, bytesPerSecond = 0) }
+        if (task?.isBt == true) task.engineTaskId?.let { runCatching { engine.pause(it) } }
         workManager.cancelUniqueWork(workName(id))
     }
 
     fun delete(task: DownloadTask, deleteFile: Boolean = true) = viewModelScope.launch {
+        if (task.isBt) task.engineTaskId?.let { runCatching { engine.delete(it) } }
         workManager.cancelUniqueWork(workName(task.id))
         store.remove(task.id)
         if (deleteFile) runCatching { File(task.filePath).delete() }
@@ -76,7 +100,9 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun enqueue(id: String) {
-        val request = OneTimeWorkRequestBuilder<DownloadWorker>()
+        val task = store.tasks.value.firstOrNull { it.id == id } ?: return
+        val workerClass = if (task.isBt) BtTaskWorker::class.java else DownloadWorker::class.java
+        val request = androidx.work.OneTimeWorkRequest.Builder(workerClass)
             .setInputData(workDataOf(DownloadWorker.KEY_TASK_ID to id))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .addTag("video-download")

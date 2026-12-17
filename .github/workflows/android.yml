@@ -23,6 +23,26 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.x"
+          cache: false
+
+      - name: Build Gopeed Android engine
+        shell: bash
+        env:
+          GOPEED_REF: 7b48514fb3a9c1bb2fd16b0a9c751f6919716c34
+        run: |
+          set -euo pipefail
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          git clone --filter=blob:none --no-checkout https://github.com/GopeedLab/gopeed.git "$RUNNER_TEMP/gopeed"
+          git -C "$RUNNER_TEMP/gopeed" checkout "$GOPEED_REF"
+          mkdir -p app/libs
+          gomobile init
+          cd "$RUNNER_TEMP/gopeed"
+          gomobile bind -target=android -androidapi=26 -o "$GITHUB_WORKSPACE/app/libs/gopeed.aar" ./bind/mobile
+
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
 

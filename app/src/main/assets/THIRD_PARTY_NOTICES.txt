@@ -1,0 +1,10 @@
+IINA Style Player
+License: GNU General Public License v3.0
+
+Embedded download engine:
+Gopeed (https://github.com/GopeedLab/gopeed)
+License: GNU General Public License v3.0
+Pinned source commit: 7b48514fb3a9c1bb2fd16b0a9c751f6919716c34
+The CI workflow builds the Android AAR from this public source revision.
+Complete source code of this application is available at:
+https://github.com/sz65/iina-style-player

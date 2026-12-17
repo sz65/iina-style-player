@@ -8,10 +8,11 @@ import org.junit.Test
 class DownloadTaskTest {
 
     @Test
-    fun `only http urls are accepted`() {
+    fun `http and magnet links are accepted`() {
         assertTrue(DownloadNames.isSupportedUrl("https://example.com/video.mp4"))
         assertTrue(DownloadNames.isSupportedUrl("http://127.0.0.1:8080/video"))
-        assertFalse(DownloadNames.isSupportedUrl("magnet:?xt=urn:btih:abc"))
+        assertTrue(DownloadNames.isSupportedUrl("magnet:?xt=urn:btih:abc&dn=Demo%20Video.mp4"))
+        assertFalse(DownloadNames.isSupportedUrl("magnet:?dn=missing-hash"))
         assertFalse(DownloadNames.isSupportedUrl("not a url"))
     }
 
@@ -20,6 +21,10 @@ class DownloadTaskTest {
         assertEquals("movie.mp4", DownloadNames.fromUrl("https://example.com/a/movie.mp4?token=1"))
         assertEquals("bad_name.mp4", DownloadNames.fromUrl("https://example.com/bad:name.mp4"))
         assertTrue(DownloadNames.fromUrl("https://example.com/").endsWith(".mp4"))
+        assertEquals(
+            "Demo Video.mp4",
+            DownloadNames.fromUrl("magnet:?xt=urn:btih:abc&dn=Demo%20Video.mp4"),
+        )
     }
 
     @Test
