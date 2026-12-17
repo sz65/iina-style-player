@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,8 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.iinastyle.player.subtitle.SubtitleParser
+import com.iinastyle.player.ui.glass.GlassCard
 import com.iinastyle.player.ui.theme.IinaAccent
-import com.iinastyle.player.ui.theme.IinaOscScrim
 
 @Composable
 fun Osc(
@@ -64,13 +63,13 @@ fun Osc(
         enter = fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 3 },
         exit = fadeOut(tween(200)) + slideOutVertically(tween(200)) { it / 3 },
     ) {
-        Surface(
+        GlassCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 20.dp),
             shape = MaterialTheme.shapes.large,
-            color = IinaOscScrim,
-            tonalElevation = 0.dp,
+            elevation = 30.dp,
+            strong = true,
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

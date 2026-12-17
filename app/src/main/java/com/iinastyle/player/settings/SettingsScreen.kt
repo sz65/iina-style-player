@@ -1,6 +1,7 @@
 package com.iinastyle.player.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -41,17 +42,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.iinastyle.player.data.TranslatorSettings
+import com.iinastyle.player.ui.glass.AmbientBackground
+import com.iinastyle.player.ui.glass.GlassCard
 import com.iinastyle.player.ui.theme.IinaAccent
 import com.iinastyle.player.ui.theme.IinaDeepGreen
 import com.iinastyle.player.ui.theme.IinaDivider
+import com.iinastyle.player.ui.theme.IinaOnSurface
 import com.iinastyle.player.ui.theme.IinaSuccess
-import com.iinastyle.player.ui.theme.IinaSurface
 import com.iinastyle.player.ui.theme.IinaSurfaceVariant
 import kotlinx.coroutines.delay
 
@@ -68,7 +72,13 @@ fun SettingsScreen(
     var asrApiKey by remember(settings.asrApiKey) { mutableStateOf(settings.asrApiKey) }
     var asrModel by remember(settings.asrModel) { mutableStateOf(settings.asrModel) }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = Color.Transparent,
+        contentColor = IinaOnSurface,
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            AmbientBackground()
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -173,6 +183,7 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(32.dp))
         }
+        }
     }
 }
 
@@ -188,7 +199,7 @@ private fun SectionLabel(text: String) {
 
 @Composable
 private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(color = IinaSurface, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+    GlassCard(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -214,8 +225,8 @@ private fun IosTextField(
             visualTransformation = if (isSecret) PasswordVisualTransformation() else VisualTransformation.None,
             shape = RoundedCornerShape(12.dp),
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = IinaSurfaceVariant,
-                unfocusedContainerColor = IinaSurfaceVariant,
+                focusedContainerColor = Color(0x8026322D),
+                unfocusedContainerColor = Color(0x66202A26),
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
                 cursorColor = IinaAccent,
@@ -246,7 +257,15 @@ private fun SaveButton(
             saved = true
         },
         enabled = enabled && !saved,
-        modifier = Modifier.fillMaxWidth().height(48.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .shadow(
+                elevation = if (saved) 0.dp else 16.dp,
+                shape = RoundedCornerShape(14.dp),
+                ambientColor = IinaAccent.copy(alpha = 0.18f),
+                spotColor = IinaAccent.copy(alpha = 0.28f),
+            ),
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = if (saved) IinaDeepGreen else IinaAccent,

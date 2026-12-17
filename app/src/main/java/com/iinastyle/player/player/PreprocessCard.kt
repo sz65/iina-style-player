@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,9 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.iinastyle.player.asr.PreprocessState
 import com.iinastyle.player.subtitle.SubtitleParser
+import com.iinastyle.player.ui.glass.GlassCard
 import com.iinastyle.player.ui.theme.IinaAccent
 import com.iinastyle.player.ui.theme.IinaSuccess
-import com.iinastyle.player.ui.theme.IinaSurface
 
 @Composable
 fun PreprocessCard(
@@ -31,10 +29,11 @@ fun PreprocessCard(
     modifier: Modifier = Modifier,
 ) {
     if (!state.running && !state.completed && state.error == null) return
-    Card(
+    GlassCard(
         modifier = modifier.fillMaxWidth().padding(20.dp),
-        colors = CardDefaults.cardColors(containerColor = IinaSurface),
         shape = MaterialTheme.shapes.medium,
+        strong = true,
+        elevation = 24.dp,
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Text(

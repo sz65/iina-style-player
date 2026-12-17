@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -35,9 +34,9 @@ import androidx.compose.ui.unit.dp
 import com.iinastyle.player.AudioTrackInfo
 import com.iinastyle.player.subtitle.SubtitleParser
 import com.iinastyle.player.subtitle.SubtitleState
+import com.iinastyle.player.ui.glass.GlassCard
 import com.iinastyle.player.ui.theme.IinaAccent
 import com.iinastyle.player.ui.theme.IinaDivider
-import com.iinastyle.player.ui.theme.IinaSidebar
 import com.iinastyle.player.ui.theme.IinaSuccess
 
 @Composable
@@ -68,17 +67,22 @@ fun SidebarDrawer(
                 .background(Color.Black.copy(alpha = 0.35f))
                 .clickable(onClick = onDismiss),
         )
-        Surface(
+        GlassCard(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .width(drawerWidth)
                 .fillMaxHeight(),
-            color = IinaSidebar,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                topStart = 24.dp,
+                bottomStart = 24.dp,
+            ),
+            strong = true,
+            elevation = 24.dp,
         ) {
             Column {
                 TabRow(
                     selectedTabIndex = tab,
-                    containerColor = IinaSidebar,
+                    containerColor = Color.Transparent,
                     contentColor = IinaAccent,
                 ) {
                     Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("字幕") })

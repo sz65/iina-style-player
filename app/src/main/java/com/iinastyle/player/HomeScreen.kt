@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,14 +37,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.iinastyle.player.ui.glass.AmbientBackground
+import com.iinastyle.player.ui.glass.GlassCard
 import com.iinastyle.player.ui.theme.IinaAccent
 import com.iinastyle.player.ui.theme.IinaDeepGreen
 import com.iinastyle.player.ui.theme.IinaDivider
-import com.iinastyle.player.ui.theme.IinaSurface
+import com.iinastyle.player.ui.theme.IinaOnSurface
 
 @Composable
 fun HomeScreen(
@@ -54,7 +58,13 @@ fun HomeScreen(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> uri?.let(onOpenVideo) }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = IinaOnSurface,
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            AmbientBackground()
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -83,10 +93,10 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(28.dp))
 
-            Surface(
-                color = IinaSurface,
+            GlassCard(
                 shape = MaterialTheme.shapes.large,
                 modifier = Modifier.fillMaxWidth(),
+                elevation = 26.dp,
             ) {
                 Column(
                     modifier = Modifier.padding(24.dp),
@@ -95,7 +105,15 @@ fun HomeScreen(
                     Image(
                         painter = painterResource(R.drawable.app_icon),
                         contentDescription = null,
-                        modifier = Modifier.size(92.dp).clip(RoundedCornerShape(22.dp)),
+                        modifier = Modifier
+                            .size(92.dp)
+                            .shadow(
+                                24.dp,
+                                RoundedCornerShape(22.dp),
+                                ambientColor = IinaAccent.copy(alpha = 0.22f),
+                                spotColor = IinaAccent.copy(alpha = 0.28f),
+                            )
+                            .clip(RoundedCornerShape(22.dp)),
                     )
                     Spacer(Modifier.height(18.dp))
                     Text("原声沉浸，字幕随行", style = MaterialTheme.typography.titleLarge)
@@ -109,7 +127,15 @@ fun HomeScreen(
                     Spacer(Modifier.height(22.dp))
                     Button(
                         onClick = { videoPicker.launch(arrayOf("video/*")) },
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .shadow(
+                                16.dp,
+                                RoundedCornerShape(14.dp),
+                                ambientColor = IinaAccent.copy(alpha = 0.18f),
+                                spotColor = IinaAccent.copy(alpha = 0.3f),
+                            ),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = IinaAccent,
@@ -120,7 +146,7 @@ fun HomeScreen(
             }
 
             SectionLabel("能力")
-            Surface(color = IinaSurface, shape = MaterialTheme.shapes.medium) {
+            GlassCard(shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     FeatureRow(Icons.Default.ClosedCaption, "外挂字幕", "SRT / WebVTT，自动处理常见编码")
                     FeatureDivider()
@@ -139,6 +165,7 @@ fun HomeScreen(
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
             Spacer(Modifier.height(28.dp))
+        }
         }
     }
 }
