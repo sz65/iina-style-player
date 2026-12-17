@@ -30,7 +30,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** 返回校验错误；合法任务会立即进入队列。 */
-    fun add(rawUrl: String): String? {
+    fun add(rawUrl: String, headers: Map<String, String> = emptyMap()): String? {
         if (!DownloadNames.isSupportedUrl(rawUrl)) return "请输入有效的 HTTP、HTTPS 或 magnet 链接"
         val id = UUID.randomUUID().toString()
         val name = DownloadNames.fromUrl(rawUrl)
@@ -47,11 +47,12 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             fileName = name,
             filePath = if (isBt || isHls) File(directory, "$id.pending").path else File(directory, "${id.take(8)}-$name").path,
             protocol = if (isBt) "bt" else if (isHls) "hls" else "http",
+            headers = headers,
         )
         viewModelScope.launch {
             store.upsert(task)
             if (isBt || isHls) {
-                runCatching { engine.createTask(task.url) }
+                    runCatching { engine.createTask(task.url, task.headers) }
                     .onSuccess { engineId ->
                         store.update(id) { it.copy(engineTaskId = engineId) }
                         enqueue(id)

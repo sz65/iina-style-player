@@ -59,7 +59,9 @@ class DownloadWorker(
 
     private suspend fun download(task: DownloadTask, file: File) {
         var existing = file.length()
-        val requestBuilder = Request.Builder().url(task.url).header("User-Agent", "IinaStyle/1.0")
+        val requestBuilder = Request.Builder().url(task.url)
+        task.headers.forEach { (name, value) -> requestBuilder.header(name, value) }
+        if (!task.headers.containsKey("User-Agent")) requestBuilder.header("User-Agent", "IinaStyle/1.0")
         if (existing > 0) requestBuilder.header("Range", "bytes=$existing-")
         val request = requestBuilder.build()
 

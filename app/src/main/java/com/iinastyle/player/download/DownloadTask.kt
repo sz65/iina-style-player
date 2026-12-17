@@ -19,6 +19,7 @@ data class DownloadTask(
     val protocol: String = "http",
     val engineTaskId: String? = null,
     val conversionState: String = "none",
+    val headers: Map<String, String> = emptyMap(),
     val createdAt: Long = System.currentTimeMillis(),
 ) {
     val progress: Float

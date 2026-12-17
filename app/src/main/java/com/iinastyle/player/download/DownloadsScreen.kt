@@ -59,6 +59,7 @@ import com.iinastyle.player.ui.theme.IinaSuccess
 fun DownloadsScreen(
     viewModel: DownloadViewModel,
     onPlay: (DownloadTask) -> Unit,
+    onSniff: (String) -> Unit,
 ) {
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     var url by remember { mutableStateOf("") }
@@ -126,6 +127,11 @@ fun DownloadsScreen(
                             Spacer(Modifier.width(8.dp))
                             Text("开始下载", fontWeight = FontWeight.SemiBold)
                         }
+                        TextButton(
+                            onClick = { onSniff(url.trim()) },
+                            enabled = DownloadNames.isSupportedUrl(url) && !DownloadNames.isMagnet(url),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("没有下载按钮？打开网页嗅探", color = IinaAccent) }
                     }
                 }
                 Row(

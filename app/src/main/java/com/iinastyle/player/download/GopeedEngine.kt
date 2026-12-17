@@ -73,11 +73,16 @@ class GopeedEngine(private val context: Context) {
         resolvedPort
     }
 
-    suspend fun createTask(rawUrl: String): String {
+    suspend fun createTask(rawUrl: String, headers: Map<String, String> = emptyMap()): String {
         val body = buildJsonObject {
             putJsonObject("req") {
                 put("rawUrl", rawUrl)
                 put("url", rawUrl)
+                if (headers.isNotEmpty()) {
+                    putJsonObject("extra") {
+                        putJsonObject("header") { headers.forEach { (key, value) -> put(key, value) } }
+                    }
+                }
             }
             putJsonObject("opts") {
                 put("path", File(context.filesDir, "gopeed-downloads").absolutePath)

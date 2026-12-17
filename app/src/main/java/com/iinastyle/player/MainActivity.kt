@@ -20,6 +20,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -30,6 +31,7 @@ import com.iinastyle.player.download.DownloadViewModel
 import com.iinastyle.player.download.DownloadsScreen
 import com.iinastyle.player.player.PlayerScreen
 import com.iinastyle.player.settings.SettingsScreen
+import com.iinastyle.player.sniff.SniffScreen
 import com.iinastyle.player.ui.theme.IinaAccent
 import com.iinastyle.player.ui.theme.IinaDeepGreen
 import com.iinastyle.player.ui.theme.IinaOnSurfaceMuted
@@ -47,52 +49,69 @@ class MainActivity : ComponentActivity() {
         setContent {
             IinaTheme {
                 val ui by viewModel.ui.collectAsStateWithLifecycle()
+                var sniffUrl by rememberSaveable { mutableStateOf<String?>(null) }
                 if (ui.videoUri != null) {
                     PlayerScreen(viewModel)
                 } else {
                     var section by rememberSaveable { mutableIntStateOf(0) }
-                    Scaffold(
-                        containerColor = Color.Transparent,
-                        bottomBar = {
-                            NavigationBar(
-                                containerColor = Color(0xF2111815),
-                                tonalElevation = 0.dp,
-                            ) {
-                                AppTab.entries.forEach { tab ->
-                                    NavigationBarItem(
-                                        selected = section == tab.ordinal,
-                                        onClick = { section = tab.ordinal },
-                                        icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                        label = { Text(tab.label) },
-                                        colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = IinaAccent,
-                                            selectedTextColor = IinaAccent,
-                                            indicatorColor = IinaDeepGreen,
-                                            unselectedIconColor = IinaOnSurfaceMuted,
-                                            unselectedTextColor = IinaOnSurfaceMuted,
-                                        ),
+                    val activeSniffUrl = sniffUrl
+                    if (activeSniffUrl != null) {
+                        SniffScreen(
+                            initialUrl = activeSniffUrl,
+                            onClose = { sniffUrl = null },
+                            onDownload = { media, headers ->
+                                val error = downloadViewModel.add(media.url, headers)
+                                if (error == null) {
+                                    sniffUrl = null
+                                    section = 1
+                                }
+                            },
+                        )
+                    } else {
+                        Scaffold(
+                            containerColor = Color.Transparent,
+                            bottomBar = {
+                                NavigationBar(
+                                    containerColor = Color(0xF2111815),
+                                    tonalElevation = 0.dp,
+                                ) {
+                                    AppTab.entries.forEach { tab ->
+                                        NavigationBarItem(
+                                            selected = section == tab.ordinal,
+                                            onClick = { section = tab.ordinal },
+                                            icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                            label = { Text(tab.label) },
+                                            colors = NavigationBarItemDefaults.colors(
+                                                selectedIconColor = IinaAccent,
+                                                selectedTextColor = IinaAccent,
+                                                indicatorColor = IinaDeepGreen,
+                                                unselectedIconColor = IinaOnSurfaceMuted,
+                                                unselectedTextColor = IinaOnSurfaceMuted,
+                                            ),
+                                        )
+                                    }
+                                }
+                            },
+                        ) { padding ->
+                            Box(modifier = Modifier.padding(padding)) {
+                                when (section) {
+                                    0 -> HomeScreen(
+                                        onOpenVideo = { uri -> viewModel.openVideo(uri) },
+                                        onOpenSettings = { section = 2 },
+                                    )
+                                    1 -> DownloadsScreen(
+                                        viewModel = downloadViewModel,
+                                        onPlay = { task ->
+                                            downloadViewModel.play(task) { uri, title -> viewModel.openVideo(uri, title) }
+                                        },
+                                        onSniff = { url -> sniffUrl = url },
+                                    )
+                                    else -> SettingsScreen(
+                                        settings = viewModel.settings.collectAsStateWithLifecycle().value,
+                                        onChange = viewModel::updateSettings,
+                                        onClose = { section = 0 },
                                     )
                                 }
-                            }
-                        },
-                    ) { padding ->
-                        Box(modifier = Modifier.padding(padding)) {
-                            when (section) {
-                                0 -> HomeScreen(
-                                    onOpenVideo = { uri -> viewModel.openVideo(uri) },
-                                    onOpenSettings = { section = 2 },
-                                )
-                                1 -> DownloadsScreen(
-                                    viewModel = downloadViewModel,
-                                    onPlay = { task ->
-                                        downloadViewModel.play(task) { uri, title -> viewModel.openVideo(uri, title) }
-                                    },
-                                )
-                                else -> SettingsScreen(
-                                    settings = viewModel.settings.collectAsStateWithLifecycle().value,
-                                    onChange = viewModel::updateSettings,
-                                    onClose = { section = 0 },
-                                )
                             }
                         }
                     }
