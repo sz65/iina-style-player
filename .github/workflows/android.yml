@@ -43,12 +43,7 @@ jobs:
           git clone --filter=blob:none --no-checkout https://github.com/wlynxg/anet.git "$RUNNER_TEMP/anet"
           git -C "$RUNNER_TEMP/anet" checkout "$ANET_REF"
           # Go 1.27 不再允许 anet 链接 net.zoneCache。仅移除内部链接，保留其本地缓存实现。
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("$RUNNER_TEMP/anet/interface_android.go")
-          lines = path.read_text().splitlines()
-          path.write_text("\n".join(line for line in lines if not line.strip().startswith("//go:linkname zoneCache")) + "\n")
-          PY
+          sed -i '/^[[:space:]]*\/\/go:linkname zoneCache/d' "$RUNNER_TEMP/anet/interface_android.go"
           mkdir -p app/libs
           gomobile init
           cd "$RUNNER_TEMP/gopeed"
