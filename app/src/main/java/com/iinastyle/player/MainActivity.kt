@@ -6,15 +6,39 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.iinastyle.player.download.DownloadViewModel
+import com.iinastyle.player.download.DownloadsScreen
 import com.iinastyle.player.player.PlayerScreen
 import com.iinastyle.player.settings.SettingsScreen
+import com.iinastyle.player.ui.theme.IinaAccent
+import com.iinastyle.player.ui.theme.IinaDeepGreen
+import com.iinastyle.player.ui.theme.IinaOnSurfaceMuted
 import com.iinastyle.player.ui.theme.IinaTheme
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: PlayerViewModel by viewModels()
+    private val downloadViewModel: DownloadViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -23,21 +47,55 @@ class MainActivity : ComponentActivity() {
         setContent {
             IinaTheme {
                 val ui by viewModel.ui.collectAsStateWithLifecycle()
-                if (ui.videoUri == null) {
-                    if (ui.settingsVisible) {
-                        SettingsScreen(
-                            settings = viewModel.settings.collectAsStateWithLifecycle().value,
-                            onChange = viewModel::updateSettings,
-                            onClose = { viewModel.showSettings(false) },
-                        )
-                    } else {
-                        HomeScreen(
-                            onOpenVideo = { uri -> viewModel.openVideo(uri) },
-                            onOpenSettings = { viewModel.showSettings(true) },
-                        )
-                    }
-                } else {
+                if (ui.videoUri != null) {
                     PlayerScreen(viewModel)
+                } else {
+                    var section by rememberSaveable { mutableIntStateOf(0) }
+                    Scaffold(
+                        containerColor = Color.Transparent,
+                        bottomBar = {
+                            NavigationBar(
+                                containerColor = Color(0xF2111815),
+                                tonalElevation = 0.dp,
+                            ) {
+                                AppTab.entries.forEach { tab ->
+                                    NavigationBarItem(
+                                        selected = section == tab.ordinal,
+                                        onClick = { section = tab.ordinal },
+                                        icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                        label = { Text(tab.label) },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = IinaAccent,
+                                            selectedTextColor = IinaAccent,
+                                            indicatorColor = IinaDeepGreen,
+                                            unselectedIconColor = IinaOnSurfaceMuted,
+                                            unselectedTextColor = IinaOnSurfaceMuted,
+                                        ),
+                                    )
+                                }
+                            }
+                        },
+                    ) { padding ->
+                        Box(modifier = Modifier.padding(padding)) {
+                            when (section) {
+                                0 -> HomeScreen(
+                                    onOpenVideo = { uri -> viewModel.openVideo(uri) },
+                                    onOpenSettings = { section = 2 },
+                                )
+                                1 -> DownloadsScreen(
+                                    viewModel = downloadViewModel,
+                                    onPlay = { task ->
+                                        downloadViewModel.play(task) { uri, title -> viewModel.openVideo(uri, title) }
+                                    },
+                                )
+                                else -> SettingsScreen(
+                                    settings = viewModel.settings.collectAsStateWithLifecycle().value,
+                                    onChange = viewModel::updateSettings,
+                                    onClose = { section = 0 },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -52,4 +110,10 @@ class MainActivity : ComponentActivity() {
         val uri = intent?.data ?: return
         if (intent.action == Intent.ACTION_VIEW) viewModel.openVideo(uri)
     }
+}
+
+private enum class AppTab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    HOME("播放", Icons.Default.Home),
+    DOWNLOADS("下载", Icons.Default.Download),
+    SETTINGS("设置", Icons.Default.Settings),
 }

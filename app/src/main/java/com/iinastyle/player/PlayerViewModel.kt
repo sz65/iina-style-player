@@ -484,6 +484,17 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { settingsRepository.update(transform) }
     }
 
+    fun closeVideo() {
+        stopLiveTranscription()
+        preprocessManager.cancel()
+        player.stop()
+        player.clearMediaItems()
+        subtitleRepository.clear()
+        currentVideoKey = null
+        processedRanges = emptyList()
+        _ui.value = PlayerUiState()
+    }
+
     fun showMessage(message: String) {
         _ui.value = _ui.value.copy(message = message)
     }

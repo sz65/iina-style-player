@@ -56,6 +56,7 @@ fun SidebarDrawer(
     onStartPreprocess: () -> Unit,
     drawerWidth: androidx.compose.ui.unit.Dp,
     onExportSubtitle: () -> Unit,
+    onCloseVideo: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     if (!visible) return
@@ -124,6 +125,7 @@ fun SidebarDrawer(
                 ) {
                     TextButton(onClick = onExportSubtitle) { Text("导出 SRT") }
                     TextButton(onClick = onOpenSettings) { Text("设置") }
+                    TextButton(onClick = onCloseVideo) { Text("首页") }
                 }
                 TextButton(onClick = onStartPreprocess, modifier = Modifier.fillMaxWidth()) {
                     Text("生成整部字幕（推荐）")

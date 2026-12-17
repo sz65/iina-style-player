@@ -68,10 +68,11 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    BackHandler(enabled = ui.settingsVisible || ui.sidebarVisible) {
+    BackHandler {
         when {
             ui.settingsVisible -> viewModel.showSettings(false)
-            else -> viewModel.toggleSidebar()
+            ui.sidebarVisible -> viewModel.toggleSidebar()
+            else -> viewModel.closeVideo()
         }
     }
 
@@ -185,6 +186,7 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                     }
                 },
                 onDismiss = viewModel::toggleSidebar,
+                onCloseVideo = viewModel::closeVideo,
             )
 
             PreprocessCard(
