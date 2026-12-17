@@ -35,6 +35,7 @@ jobs:
           ANET_REF: 5501d401a269290292909e6cc75f105571f97cfa
         run: |
           set -euo pipefail
+          trap 'printf "::error::failed at line %s: %s\n" "$LINENO" "$BASH_COMMAND"' ERR
           go install golang.org/x/mobile/cmd/gomobile@latest
           export PATH="$(go env GOPATH)/bin:$PATH"
           git clone --filter=blob:none --no-checkout https://github.com/GopeedLab/gopeed.git "$RUNNER_TEMP/gopeed"
