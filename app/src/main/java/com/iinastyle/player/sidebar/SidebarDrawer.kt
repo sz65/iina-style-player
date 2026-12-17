@@ -54,6 +54,7 @@ fun SidebarDrawer(
     onToggleLiveTranscription: () -> Unit,
     liveTranscribing: Boolean,
     offlineSubtitleLoaded: Boolean,
+    onStartPreprocess: () -> Unit,
     drawerWidth: androidx.compose.ui.unit.Dp,
     onExportSubtitle: () -> Unit,
     onDismiss: () -> Unit,
@@ -119,6 +120,9 @@ fun SidebarDrawer(
                 ) {
                     TextButton(onClick = onExportSubtitle) { Text("导出 SRT") }
                     TextButton(onClick = onOpenSettings) { Text("设置") }
+                }
+                TextButton(onClick = onStartPreprocess, modifier = Modifier.fillMaxWidth()) {
+                    Text("生成整部字幕（推荐）")
                 }
             }
         }

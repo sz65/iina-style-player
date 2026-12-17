@@ -171,13 +171,13 @@ class SubtitleRepository(
         TranslationCache.key(text, settings.model, settings.targetLanguage)
 
     /** 追加一条 ASR 实时字幕，并立即翻译该条，不等待整批任务。 */
-    fun appendLiveCue(startMs: Long, endMs: Long, text: String) {
+    fun appendLiveCue(startMs: Long, endMs: Long, text: String, sourceName: String = "实时语音识别") {
         if (text.isBlank()) return
         val index = nextLiveIndex++
         val cue = SubtitleCue(index, startMs, endMs.coerceAtLeast(startMs + 500), text.trim())
         _state.update { current ->
             val cues = (current.cues.filterNot { it.index == index } + cue).sortedBy { it.startMs }
-            current.copy(cues = cues, fileName = current.fileName.ifBlank { "实时语音识别" })
+            current.copy(cues = cues, fileName = current.fileName.ifBlank { sourceName })
         }
         if (settings.apiKey.isNotBlank()) {
             scope.launch { runCatching { translateBatch(listOf(cue)) } }

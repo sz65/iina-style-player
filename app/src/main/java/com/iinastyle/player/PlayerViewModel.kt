@@ -16,6 +16,8 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import com.iinastyle.player.asr.AsrAudioCapturer
 import com.iinastyle.player.asr.AsrSegment
 import com.iinastyle.player.asr.AsrStreamController
+import com.iinastyle.player.asr.OfflineTranscriptionManager
+import com.iinastyle.player.asr.PreprocessState
 import com.iinastyle.player.data.SettingsRepository
 import com.iinastyle.player.data.TranslatorSettings
 import com.iinastyle.player.subtitle.StoredSubtitleCue
@@ -88,6 +90,34 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     val ui: StateFlow<PlayerUiState> = _ui.asStateFlow()
 
     private var asrController: AsrStreamController? = null
+    private val preprocessManager = OfflineTranscriptionManager(
+        context = application,
+        onSegment = { segment ->
+            subtitleRepository.appendLiveCue(
+                segment.startMs,
+                segment.endMs,
+                segment.text,
+                sourceName = "整部离线字幕",
+            )
+        },
+        onProcessed = { range ->
+            processedRanges = processedRanges.merge(range)
+            schedulePersist()
+        },
+        onCompleted = {
+            packageComplete = true
+            schedulePersist()
+            if (settings.value.apiKey.isNotBlank()) subtitleRepository.startTranslation(0)
+            _ui.value = _ui.value.copy(
+                message = if (settings.value.apiKey.isNotBlank()) {
+                    "整部语音识别完成，正在批量翻译字幕"
+                } else {
+                    "整部语音识别完成，原文已可离线观看"
+                },
+            )
+        },
+    )
+    val preprocessState: StateFlow<PreprocessState> = preprocessManager.state
     private val audioCapturer = AsrAudioCapturer { pcm ->
         if (_ui.value.liveTranscribing) asrController?.append(pcm)
     }
@@ -126,6 +156,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private var ticker: Job? = null
+    private var controlsHideJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -141,6 +172,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun openVideo(uri: Uri, title: String? = null) {
         stopLiveTranscription()
+        preprocessManager.cancel()
+        preprocessManager.clearResult()
         persistJob?.cancel()
         subtitleRepository.clear()
         currentVideoKey = null
@@ -157,6 +190,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         player.setMediaItem(MediaItem.fromUri(uri))
         player.prepare()
         player.playWhenReady = true
+        scheduleControlsHide()
         viewModelScope.launch { loadOfflinePackage(uri) }
     }
 
@@ -206,18 +240,53 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun togglePlay() = if (player.isPlaying) player.pause() else player.play()
+    fun togglePlay() {
+        if (player.isPlaying) {
+            player.pause()
+            controlsHideJob?.cancel()
+        } else {
+            player.play()
+            scheduleControlsHide()
+        }
+    }
 
     fun seekTo(positionMs: Long) {
         player.seekTo(positionMs.coerceIn(0, player.duration.coerceAtLeast(0)))
         // 跳转后旧音频窗口已失效，重置流时间，避免识别结果落到旧时间轴。
         audioCapturer.reset()
         _ui.value = _ui.value.copy(positionMs = positionMs)
+        scheduleControlsHide()
     }
 
     fun toggleLiveTranscription() {
         if (_ui.value.liveTranscribing) stopLiveTranscription() else startLiveTranscription()
     }
+
+    fun startPreprocess() {
+        val current = settings.value
+        val uri = _ui.value.videoUri
+        if (current.asrApiKey.isBlank() && current.apiKey.isBlank()) {
+            _ui.value = _ui.value.copy(message = "请先在设置中填写 DeepSeek API Key", settingsVisible = true)
+            return
+        }
+        if (uri == null) {
+            _ui.value = _ui.value.copy(message = "请先打开视频")
+            return
+        }
+        stopLiveTranscription()
+        player.pause()
+        val cueRanges = subtitleRepository.state.value.cues.map { TimeRange(it.startMs, it.endMs) }
+        preprocessManager.start(
+            uri = uri,
+            durationMs = _ui.value.durationMs,
+            settings = current,
+            existingRanges = processedRanges + cueRanges,
+        )
+    }
+
+    fun cancelPreprocess() = preprocessManager.cancel()
+
+    fun dismissPreprocess() = preprocessManager.clearResult()
 
     fun startLiveTranscription() {
         val current = settings.value
@@ -326,15 +395,32 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleControls() {
-        _ui.value = _ui.value.copy(controlsVisible = !_ui.value.controlsVisible)
+        if (_ui.value.controlsVisible) {
+            controlsHideJob?.cancel()
+            _ui.value = _ui.value.copy(controlsVisible = false)
+        } else {
+            showControls()
+        }
     }
 
     fun showControls() {
         _ui.value = _ui.value.copy(controlsVisible = true)
+        scheduleControlsHide()
+    }
+
+    private fun scheduleControlsHide() {
+        controlsHideJob?.cancel()
+        controlsHideJob = viewModelScope.launch {
+            delay(4000)
+            if (player.isPlaying && !_ui.value.sidebarVisible && !_ui.value.settingsVisible && !preprocessState.value.running) {
+                _ui.value = _ui.value.copy(controlsVisible = false)
+            }
+        }
     }
 
     fun toggleSidebar() {
         _ui.value = _ui.value.copy(sidebarVisible = !_ui.value.sidebarVisible)
+        scheduleControlsHide()
     }
 
     fun showSettings(visible: Boolean) {
@@ -422,7 +508,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     override fun onCleared() {
         ticker?.cancel()
+        controlsHideJob?.cancel()
         stopLiveTranscription()
+        preprocessManager.close()
         subtitleRepository.close()
         player.release()
         super.onCleared()

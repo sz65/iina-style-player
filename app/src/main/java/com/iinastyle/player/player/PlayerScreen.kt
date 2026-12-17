@@ -40,6 +40,7 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val subtitle by viewModel.subtitleState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val preprocess by viewModel.preprocessState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val subtitlePicker = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
@@ -121,7 +122,7 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                     showOriginal = settings.bilingual || !ui.translationEnabled,
                     showTranslation = ui.translationEnabled,
                     fontSizeSp = settings.fontSizeSp,
-                    bottomPadding = if (ui.controlsVisible) 132.dp else 28.dp,
+                    bottomPadding = if (ui.controlsVisible) 190.dp else 28.dp,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(end = if (ui.sidebarVisible) drawerWidth else 0.dp),
@@ -171,6 +172,10 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                 onToggleLiveTranscription = viewModel::toggleLiveTranscription,
                 liveTranscribing = ui.liveTranscribing,
                 offlineSubtitleLoaded = ui.offlineSubtitleLoaded,
+                onStartPreprocess = {
+                    viewModel.startPreprocess()
+                    viewModel.toggleSidebar()
+                },
                 drawerWidth = drawerWidth,
                 onExportSubtitle = {
                     if (subtitle.cues.isEmpty()) {
@@ -180,6 +185,13 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                     }
                 },
                 onDismiss = viewModel::toggleSidebar,
+            )
+
+            PreprocessCard(
+                state = preprocess,
+                onCancel = viewModel::cancelPreprocess,
+                onDismiss = viewModel::dismissPreprocess,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp),
             )
 
             if (ui.settingsVisible) {
