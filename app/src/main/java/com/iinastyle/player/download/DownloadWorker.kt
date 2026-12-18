@@ -36,13 +36,13 @@ class DownloadWorker(
         val task = store.tasks.value.firstOrNull { it.id == id } ?: return@withContext Result.success()
         val file = File(task.filePath)
         file.parentFile?.mkdirs()
-        setForeground(foreground(task))
+        notifyProgress(task)
         store.update(id) { it.copy(status = DownloadStatus.DOWNLOADING, error = null) }
 
         try {
             download(task, file)
             val completed = store.tasks.value.firstOrNull { it.id == id }
-            setForeground(foreground(completed ?: task))
+            notifyProgress(completed ?: task)
             Result.success()
         } catch (error: Exception) {
             val latest = store.tasks.value.firstOrNull { it.id == id }
@@ -104,7 +104,7 @@ class DownloadWorker(
                                 )
                             }
                             setProgress(workDataOf("downloaded" to downloaded, "total" to total))
-                            setForeground(foreground(task.copy(totalBytes = total, downloadedBytes = downloaded)))
+                            notifyProgress(task.copy(totalBytes = total, downloadedBytes = downloaded))
                             lastBytes = downloaded
                             lastTime = now
                         }
@@ -122,6 +122,11 @@ class DownloadWorker(
                 )
             }
         }
+    }
+
+    /** 通知权限或系统后台限制不应中断真实下载，通知失败仅降级为无通知运行。 */
+    private suspend fun notifyProgress(task: DownloadTask) {
+        runCatching { setForeground(foreground(task)) }
     }
 
     private suspend fun foreground(task: DownloadTask): ForegroundInfo {

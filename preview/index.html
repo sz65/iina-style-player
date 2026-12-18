@@ -84,6 +84,7 @@ svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
     <div class="section-label">外观与性能</div><div class="group card">
       <div class="setting-row"><span>字幕字号</span><span class="slider-value" id="fontValue">20 sp</span></div><input id="fontSlider" class="slider" type="range" min="12" max="40" value="20">
       <div class="setting-row"><span>翻译并发</span><span class="slider-value" id="threadValue">3</span></div><input id="threadSlider" class="slider" type="range" min="1" max="8" value="3">
+      <div class="setting-row"><span>整部识别并发</span><span class="slider-value" id="asrValue">4</span></div><input id="asrSlider" class="slider" type="range" min="1" max="8" value="4"><p class="hint">整部字幕默认 4 路 ASR 并发，遇到接口限流时可调低。</p>
     </div>
   </section>
   <section id="downloadsPage" class="page page-pad">
@@ -137,6 +138,7 @@ $$('.save-btn').forEach(b=>b.onclick=()=>{const original=b.dataset.label;b.class
 $$('.switch').forEach(s=>s.onclick=()=>{s.classList.toggle('on');if(s.dataset.switch==='bilingual')$('#subtitle').classList.toggle('no-translation',!s.classList.contains('on'))});
 $('#fontSlider').oninput=e=>{$('#fontValue').textContent=e.target.value+' sp';$$('.original,.translated').forEach(x=>x.style.fontSize=e.target.value+'px')};
 $('#threadSlider').oninput=e=>$('#threadValue').textContent=e.target.value;
+$('#asrSlider').oninput=e=>$('#asrValue').textContent=e.target.value;
 let playing=true,progress=32;function renderPlay(){ $('#playIcon').innerHTML=playing?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':'<path d="m8 5 11 7-11 7Z"/>'; }
 $('#playBtn').onclick=()=>{playing=!playing;renderPlay();toast(playing?'继续播放':'已暂停')};
 $('#speedBtn').onclick=e=>{const values=['1x','1.25x','1.5x','2x'];e.target.textContent=values[(values.indexOf(e.target.textContent)+1)%values.length]};

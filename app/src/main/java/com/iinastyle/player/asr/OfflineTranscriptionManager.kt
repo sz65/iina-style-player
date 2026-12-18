@@ -56,7 +56,7 @@ class OfflineTranscriptionManager(
         cancel()
         _state.value = PreprocessState(running = true, durationMs = durationMs)
         job = scope.launch {
-            runCatching { transcribe(uri, settings, existingRanges) }
+            runCatching { transcribe(uri, settings, existingRanges, settings.asrConcurrency.coerceIn(1, 8)) }
                 .onSuccess {
                     _state.update { it.copy(running = false, completed = true, audioPositionMs = durationMs) }
                     onCompleted()
@@ -72,11 +72,12 @@ class OfflineTranscriptionManager(
         uri: android.net.Uri,
         settings: TranslatorSettings,
         existingRanges: List<TimeRange>,
+        concurrency: Int,
     ) = coroutineScope {
         val queue = Channel<PcmAudioChunk>(capacity = 8)
         val processed = AtomicInteger(0)
         val recognized = AtomicInteger(0)
-        val workers = (1..ASR_CONCURRENCY).map {
+        val workers = (1..concurrency).map {
             async {
                 for (chunk in queue) {
                     if (existingRanges.isMostlyProcessed(chunk.startMs, chunk.endMs)) continue
@@ -141,7 +142,6 @@ class OfflineTranscriptionManager(
     }
 
     private companion object {
-        const val ASR_CONCURRENCY = 2
         const val SILENCE_THRESHOLD = 180.0
     }
 }

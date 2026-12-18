@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import kotlinx.coroutines.flow.StateFlow
@@ -109,6 +110,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         val request = androidx.work.OneTimeWorkRequest.Builder(workerClass)
             .setInputData(workDataOf(DownloadWorker.KEY_TASK_ID to id))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .addTag("video-download")
             .build()
         workManager.enqueueUniqueWork(workName(id), ExistingWorkPolicy.REPLACE, request)

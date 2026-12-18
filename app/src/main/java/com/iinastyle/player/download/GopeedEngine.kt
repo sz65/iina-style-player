@@ -7,6 +7,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -67,6 +68,7 @@ class GopeedEngine(private val context: Context) {
             resolvedPort = runCatching {
                 json.parseToJsonElement(result).jsonObject["state"]!!.jsonObject["runningPort"]!!.jsonPrimitive.long.toInt()
             }.getOrDefault(0)
+            if (resolvedPort <= 0) error("Gopeed API 服务启动失败: ${result.take(240)}")
         }
         if (resolvedPort <= 0) error("Gopeed 引擎启动失败")
         port = resolvedPort
@@ -90,7 +92,10 @@ class GopeedEngine(private val context: Context) {
             }
         }
         val response = api("POST", "/api/v1/tasks", body.toString())
-        return response.getValue("data").jsonPrimitive.content
+        val data = response["data"]
+        return (data as? JsonPrimitive)?.content
+            ?: (data as? JsonObject)?.get("id")?.jsonPrimitive?.content
+            ?: error("Gopeed 创建任务响应异常: ${response.toString().take(300)}")
     }
 
     suspend fun status(engineTaskId: String): BtRuntimeStatus {

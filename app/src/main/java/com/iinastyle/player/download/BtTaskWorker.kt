@@ -22,7 +22,7 @@ class BtTaskWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
         val task = store.tasks.value.firstOrNull { it.id == id } ?: return Result.success()
         val engineId = task.engineTaskId ?: return Result.failure()
         try {
-            setForeground(foregroundInfo(task))
+            notifyProgress(task)
             while (true) {
                 val status = engine.status(engineId)
                 val appStatus = when (status.status) {
@@ -40,7 +40,7 @@ class BtTaskWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
                         status = appStatus,
                     )
                 }
-                setForeground(foregroundInfo(store.tasks.value.first { it.id == id }))
+                notifyProgress(store.tasks.value.first { it.id == id })
                 when (appStatus) {
                     DownloadStatus.COMPLETED -> return completeEngineTask(id)
                     DownloadStatus.FAILED -> return Result.failure()
@@ -74,7 +74,7 @@ class BtTaskWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
                 store.update(id) {
                     it.copy(status = DownloadStatus.CONVERTING, conversionState = "converting", bytesPerSecond = 0)
                 }
-                setForeground(foregroundInfo(store.tasks.value.first { it.id == id }))
+                notifyProgress(store.tasks.value.first { it.id == id })
                 engine.convertToMp4(source, output)
             }
         }
@@ -100,6 +100,10 @@ class BtTaskWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
             )
         }
         return Result.success()
+    }
+
+    private suspend fun notifyProgress(task: DownloadTask) {
+        runCatching { setForeground(foregroundInfo(task)) }
     }
 
     private fun foregroundInfo(task: DownloadTask): ForegroundInfo {

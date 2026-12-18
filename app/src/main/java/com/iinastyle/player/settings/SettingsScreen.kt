@@ -180,6 +180,18 @@ fun SettingsScreen(
                     range = 1f..8f,
                     onValueChange = { value -> onChange { it.copy(concurrency = value.toInt()) } },
                 )
+                LabeledSlider(
+                    title = "整部识别并发",
+                    valueText = "${settings.asrConcurrency}",
+                    value = settings.asrConcurrency.toFloat(),
+                    range = 1f..8f,
+                    onValueChange = { value -> onChange { it.copy(asrConcurrency = value.toInt()) } },
+                )
+                Text(
+                    "并发越高，整部字幕生成越快；遇到接口限流时请调低。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Spacer(Modifier.height(32.dp))
         }
