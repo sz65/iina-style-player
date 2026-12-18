@@ -2,8 +2,7 @@ package com.iinastyle.player.player
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -85,10 +85,16 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                 .fillMaxSize()
                 .padding(padding)
                 .background(Color.Black)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { viewModel.toggleControls() },
+                .pointerInput(viewModel) {
+                    detectTapGestures(
+                        onPress = {
+                            tryAwaitRelease()
+                            viewModel.endLongPressPlayback()
+                        },
+                        onTap = { viewModel.toggleControls() },
+                        onLongPress = { viewModel.startLongPressPlayback() },
+                    )
+                },
         ) {
             val drawerWidth = minOf(320.dp, maxWidth * 0.72f)
             AndroidView(
@@ -136,22 +142,14 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                 positionMs = ui.positionMs,
                 durationMs = ui.durationMs,
                 bufferedMs = ui.bufferedMs,
-                speed = ui.playbackSpeed,
+                speed = ui.longPressSpeed,
                 subtitlesEnabled = ui.subtitlesEnabled,
                 translationEnabled = ui.translationEnabled,
                 liveTranscribing = ui.liveTranscribing,
                 onToggleLiveTranscription = viewModel::toggleLiveTranscription,
                 onTogglePlay = viewModel::togglePlay,
                 onSeek = viewModel::seekTo,
-                onSpeedClick = {
-                    val next = when (ui.playbackSpeed) {
-                        1f -> 1.25f
-                        1.25f -> 1.5f
-                        1.5f -> 2f
-                        else -> 1f
-                    }
-                    viewModel.setSpeed(next)
-                },
+                onSpeedClick = viewModel::cycleLongPressSpeed,
                 onToggleSubtitles = viewModel::toggleSubtitles,
                 onToggleTranslation = viewModel::toggleTranslation,
                 onOpenSidebar = viewModel::toggleSidebar,

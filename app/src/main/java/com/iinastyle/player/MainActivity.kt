@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -32,6 +33,8 @@ import com.iinastyle.player.download.DownloadsScreen
 import com.iinastyle.player.player.PlayerScreen
 import com.iinastyle.player.settings.SettingsScreen
 import com.iinastyle.player.sniff.SniffScreen
+import com.iinastyle.player.storage.StorageScreen
+import com.iinastyle.player.storage.StorageViewModel
 import com.iinastyle.player.ui.theme.IinaAccent
 import com.iinastyle.player.ui.theme.IinaDeepGreen
 import com.iinastyle.player.ui.theme.IinaOnSurfaceMuted
@@ -41,6 +44,7 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: PlayerViewModel by viewModels()
     private val downloadViewModel: DownloadViewModel by viewModels()
+    private val storageViewModel: StorageViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -97,7 +101,7 @@ class MainActivity : ComponentActivity() {
                                 when (section) {
                                     0 -> HomeScreen(
                                         onOpenVideo = { uri -> viewModel.openVideo(uri) },
-                                        onOpenSettings = { section = 2 },
+                                        onOpenSettings = { section = 3 },
                                     )
                                     1 -> DownloadsScreen(
                                         viewModel = downloadViewModel,
@@ -105,6 +109,14 @@ class MainActivity : ComponentActivity() {
                                             downloadViewModel.play(task) { uri, title -> viewModel.openVideo(uri, title) }
                                         },
                                         onSniff = { url -> sniffUrl = url },
+                                    )
+                                    2 -> StorageScreen(
+                                        storageViewModel = storageViewModel,
+                                        downloadViewModel = downloadViewModel,
+                                        onDeleteTask = { task ->
+                                            downloadViewModel.delete(task).join()
+                                            storageViewModel.refresh()
+                                        },
                                     )
                                     else -> SettingsScreen(
                                         settings = viewModel.settings.collectAsStateWithLifecycle().value,
@@ -134,5 +146,6 @@ class MainActivity : ComponentActivity() {
 private enum class AppTab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     HOME("播放", Icons.Default.Home),
     DOWNLOADS("下载", Icons.Default.Download),
+    STORAGE("存储", Icons.Default.Storage),
     SETTINGS("设置", Icons.Default.Settings),
 }

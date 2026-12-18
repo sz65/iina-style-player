@@ -20,6 +20,7 @@ import com.iinastyle.player.asr.OfflineTranscriptionManager
 import com.iinastyle.player.asr.PreprocessState
 import com.iinastyle.player.data.SettingsRepository
 import com.iinastyle.player.data.TranslatorSettings
+import com.iinastyle.player.player.PlaybackSpeeds
 import com.iinastyle.player.subtitle.StoredSubtitleCue
 import com.iinastyle.player.subtitle.SubtitlePackage
 import com.iinastyle.player.subtitle.SubtitlePackageStore
@@ -64,6 +65,8 @@ data class PlayerUiState(
     val subtitlesEnabled: Boolean = true,
     val translationEnabled: Boolean = true,
     val playbackSpeed: Float = 1f,
+    val longPressSpeed: Float = 2f,
+    val isLongPressing: Boolean = false,
     val audioTracks: List<AudioTrackInfo> = emptyList(),
     val liveTranscribing: Boolean = false,
     val offlineSubtitleLoaded: Boolean = false,
@@ -157,6 +160,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private var ticker: Job? = null
     private var controlsHideJob: Job? = null
+    private var speedBeforeLongPress = 1f
 
     init {
         viewModelScope.launch {
@@ -171,6 +175,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun openVideo(uri: Uri, title: String? = null) {
+        endLongPressPlayback()
         stopLiveTranscription()
         preprocessManager.cancel()
         preprocessManager.clearResult()
@@ -241,6 +246,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun togglePlay() {
+        endLongPressPlayback()
         if (player.isPlaying) {
             player.pause()
             controlsHideJob?.cancel()
@@ -389,6 +395,26 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun seekRelative(deltaMs: Long) = seekTo(player.currentPosition + deltaMs)
 
+    fun cycleLongPressSpeed() {
+        val next = PlaybackSpeeds.nextLongPress(_ui.value.longPressSpeed)
+        _ui.value = _ui.value.copy(longPressSpeed = next)
+        if (_ui.value.isLongPressing) setSpeed(next)
+    }
+
+    fun startLongPressPlayback() {
+        val current = _ui.value
+        if (current.isLongPressing || current.videoUri == null) return
+        speedBeforeLongPress = player.playbackParameters.speed
+        _ui.value = current.copy(isLongPressing = true)
+        setSpeed(current.longPressSpeed)
+    }
+
+    fun endLongPressPlayback() {
+        if (!_ui.value.isLongPressing) return
+        _ui.value = _ui.value.copy(isLongPressing = false)
+        setSpeed(speedBeforeLongPress)
+    }
+
     fun setSpeed(speed: Float) {
         player.setPlaybackSpeed(speed)
         _ui.value = _ui.value.copy(playbackSpeed = speed)
@@ -485,6 +511,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun closeVideo() {
+        endLongPressPlayback()
         stopLiveTranscription()
         preprocessManager.cancel()
         player.stop()
