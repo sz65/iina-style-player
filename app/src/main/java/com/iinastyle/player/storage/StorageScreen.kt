@@ -2,6 +2,7 @@ package com.iinastyle.player.storage
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -160,46 +162,38 @@ fun StorageScreen(
                     }
                     items(tasks, key = { it.id }) { task ->
                         GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 10.dp) {
-                            Column(modifier = Modifier.padding(14.dp)) {
+                            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.Folder, contentDescription = null, tint = IinaSuccess)
-                                    Column(modifier = Modifier.padding(start = 12.dp)) {
-                                        Text(
-                                            task.fileName,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                        )
-                                        Text(
-                                            "${DownloadNames.formatBytes(File(task.filePath).takeIf { it.exists() }?.length() ?: task.downloadedBytes)} · ${task.status.name}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
+                                    Text(
+                                        task.fileName,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.padding(start = 12.dp),
+                                    )
                                 }
+                                Spacer(Modifier.height(4.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.End,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
+                                    Text(
+                                        "${DownloadNames.formatBytes(File(task.filePath).takeIf { it.exists() }?.length() ?: task.downloadedBytes)} · ${task.status.name}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f),
+                                    )
                                     if (task.status == DownloadStatus.COMPLETED) {
-                                        TextButton(onClick = {
+                                        CompactStorageAction("导出", Icons.Default.Download) {
                                             exportTask = task
                                             exporter.launch(task.fileName)
-                                        }) {
-                                            Icon(Icons.Default.Download, contentDescription = null, tint = IinaAccent)
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("导出", color = IinaAccent)
                                         }
                                     }
-                                    TextButton(onClick = {
+                                    CompactStorageAction("删除", Icons.Default.DeleteOutline) {
                                         confirm = ConfirmAction("删除这个视频？", "将同时删除下载任务和当前播放文件，此操作不可撤销。") {
                                             scope.launch { onDeleteTask(task) }
                                         }
-                                    }) {
-                                        Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = IinaAccent)
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("删除", color = IinaAccent)
                                     }
                                 }
                             }
@@ -224,6 +218,24 @@ fun StorageScreen(
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("取消") } },
         )
+    }
+}
+
+@Composable
+private fun CompactStorageAction(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = text, tint = IinaAccent, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.width(3.dp))
+        Text(text, color = IinaAccent, style = MaterialTheme.typography.labelMedium)
     }
 }
 
