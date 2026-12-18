@@ -14,7 +14,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -55,6 +59,7 @@ fun SidebarDrawer(
     offlineSubtitleLoaded: Boolean,
     onStartPreprocess: () -> Unit,
     drawerWidth: androidx.compose.ui.unit.Dp,
+    fullScreen: Boolean,
     onExportSubtitle: () -> Unit,
     onCloseVideo: () -> Unit,
     onDismiss: () -> Unit,
@@ -73,21 +78,29 @@ fun SidebarDrawer(
                 .align(Alignment.CenterEnd)
                 .width(drawerWidth)
                 .fillMaxHeight(),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                topStart = 24.dp,
-                bottomStart = 24.dp,
-            ),
+            shape = if (fullScreen) {
+                androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
+            } else {
+                androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)
+            },
             strong = true,
             elevation = 24.dp,
         ) {
             Column {
-                TabRow(
-                    selectedTabIndex = tab,
-                    containerColor = Color.Transparent,
-                    contentColor = IinaAccent,
-                ) {
-                    Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("字幕") })
-                    Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("音轨") })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        TabRow(
+                            selectedTabIndex = tab,
+                            containerColor = Color.Transparent,
+                            contentColor = IinaAccent,
+                        ) {
+                            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("字幕") })
+                            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("音轨") })
+                        }
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "关闭字幕面板", tint = IinaAccent)
+                    }
                 }
                 HorizontalDivider(color = IinaDivider, thickness = 1.dp)
                 Box(modifier = Modifier.weight(1f)) {

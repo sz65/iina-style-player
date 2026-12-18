@@ -96,7 +96,8 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                     )
                 },
         ) {
-            val drawerWidth = minOf(320.dp, maxWidth * 0.72f)
+            val drawerWidth = if (maxWidth < 600.dp) maxWidth else minOf(360.dp, maxWidth * 0.55f)
+            val drawerFullScreen = maxWidth < 600.dp
             AndroidView(
                 factory = { context ->
                     PlayerView(context).apply {
@@ -122,7 +123,7 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                 selectVisibleCue(subtitle, ui.positionMs, ui.liveTranscribing)
             } else null
 
-            if (ui.subtitlesEnabled) {
+            if (ui.subtitlesEnabled && !ui.sidebarVisible) {
                 SubtitleOverlay(
                     cue = cue,
                     translated = cue?.let { subtitle.translations[it.index] },
@@ -142,14 +143,14 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                 positionMs = ui.positionMs,
                 durationMs = ui.durationMs,
                 bufferedMs = ui.bufferedMs,
-                speed = ui.longPressSpeed,
+                speed = ui.playbackSpeed,
                 subtitlesEnabled = ui.subtitlesEnabled,
                 translationEnabled = ui.translationEnabled,
                 liveTranscribing = ui.liveTranscribing,
                 onToggleLiveTranscription = viewModel::toggleLiveTranscription,
                 onTogglePlay = viewModel::togglePlay,
                 onSeek = viewModel::seekTo,
-                onSpeedClick = viewModel::cycleLongPressSpeed,
+                onSpeedClick = viewModel::cyclePlaybackSpeed,
                 onToggleSubtitles = viewModel::toggleSubtitles,
                 onToggleTranslation = viewModel::toggleTranslation,
                 onOpenSidebar = viewModel::toggleSidebar,
@@ -176,6 +177,7 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                     viewModel.toggleSidebar()
                 },
                 drawerWidth = drawerWidth,
+                fullScreen = drawerFullScreen,
                 onExportSubtitle = {
                     if (subtitle.cues.isEmpty()) {
                         viewModel.showMessage("暂无可导出的字幕")

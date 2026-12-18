@@ -65,7 +65,6 @@ data class PlayerUiState(
     val subtitlesEnabled: Boolean = true,
     val translationEnabled: Boolean = true,
     val playbackSpeed: Float = 1f,
-    val longPressSpeed: Float = 2f,
     val isLongPressing: Boolean = false,
     val audioTracks: List<AudioTrackInfo> = emptyList(),
     val liveTranscribing: Boolean = false,
@@ -395,10 +394,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun seekRelative(deltaMs: Long) = seekTo(player.currentPosition + deltaMs)
 
-    fun cycleLongPressSpeed() {
-        val next = PlaybackSpeeds.nextLongPress(_ui.value.longPressSpeed)
-        _ui.value = _ui.value.copy(longPressSpeed = next)
-        if (_ui.value.isLongPressing) setSpeed(next)
+    fun cyclePlaybackSpeed() {
+        if (_ui.value.isLongPressing) return
+        setSpeed(PlaybackSpeeds.nextPlayback(_ui.value.playbackSpeed))
     }
 
     fun startLongPressPlayback() {
@@ -406,7 +404,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (current.isLongPressing || current.videoUri == null) return
         speedBeforeLongPress = player.playbackParameters.speed
         _ui.value = current.copy(isLongPressing = true)
-        setSpeed(current.longPressSpeed)
+        setSpeed(PlaybackSpeeds.boostFor(speedBeforeLongPress))
     }
 
     fun endLongPressPlayback() {
@@ -445,8 +443,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleSidebar() {
-        _ui.value = _ui.value.copy(sidebarVisible = !_ui.value.sidebarVisible)
-        scheduleControlsHide()
+        val opening = !_ui.value.sidebarVisible
+        _ui.value = _ui.value.copy(
+            sidebarVisible = opening,
+            controlsVisible = !opening,
+        )
+        if (!opening) scheduleControlsHide() else controlsHideJob?.cancel()
     }
 
     fun showSettings(visible: Boolean) {
