@@ -18,6 +18,7 @@ import com.iinastyle.player.subtitle.SubtitleRepository
 import com.iinastyle.player.subtitle.TimeRange
 import com.iinastyle.player.subtitle.TranslationCache
 import com.iinastyle.player.subtitle.merge
+import com.iinastyle.player.subtitle.toSubtitleState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
@@ -29,7 +30,7 @@ class PreprocessWorker(context: Context, parameters: WorkerParameters) : Corouti
         val durationMs = inputData.getLong(KEY_DURATION_MS, 0L)
         val settings = SettingsRepository(applicationContext).settings.first()
         val packageStore = SubtitlePackageStore(applicationContext)
-        val repository = SubtitleRepository(TranslationCache(applicationContext))
+        val repository = SubtitleRepository(cache = TranslationCache(applicationContext))
         val manager = OfflineTranscriptionManager(
             context = applicationContext,
             onSegment = { segment ->
@@ -131,7 +132,7 @@ class PreprocessWorker(context: Context, parameters: WorkerParameters) : Corouti
         )
         val percent = if (durationMs > 0) (positionMs * 100 / durationMs).toInt().coerceIn(0, 100) else 0
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_cc)
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentTitle("后台字幕转换")
             .setContentText("已识别 $count 段 · $percent% · 可离开应用")
             .setProgress(100, percent, durationMs <= 0)
