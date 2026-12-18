@@ -92,7 +92,7 @@ fun StorageScreen(
                 AmbientBackground()
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().statusBarsPadding().padding(padding).padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     item {
                         Text("存储管理", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 18.dp))
