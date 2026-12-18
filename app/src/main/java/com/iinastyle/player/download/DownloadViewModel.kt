@@ -25,7 +25,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     private val workManager = WorkManager.getInstance(application)
     private val engine = GopeedEngine(application)
     private val probe = HttpDownloadProbe()
-    private val workObservers = mutableListOf<Pair<androidx.lifecycle.LiveData<WorkInfo>, Observer<WorkInfo>>>()
+    private val workObservers = mutableListOf<Pair<androidx.lifecycle.LiveData<androidx.work.WorkInfo?>, Observer<WorkInfo?>>>()
     val tasks: StateFlow<List<DownloadTask>> = store.tasks
 
     init {
@@ -152,7 +152,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     private fun observeWork(id: String, request: androidx.work.OneTimeWorkRequest) {
         val liveData = workManager.getWorkInfoByIdLiveData(request.id)
         workObservers.removeAll { it.first == liveData }
-        val observer = Observer<WorkInfo> { info ->
+        val observer = Observer<WorkInfo?> { info ->
             if (info == null) return@Observer
             Log.i(TAG, "workState id=$id state=${info.state}")
             viewModelScope.launch {
