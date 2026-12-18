@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -25,8 +26,8 @@ class DownloadWorker(
 
     private val store = DownloadTaskStore(context)
     private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
 
@@ -34,10 +35,11 @@ class DownloadWorker(
         val id = inputData.getString(KEY_TASK_ID) ?: return@withContext Result.failure()
         store.initialize()
         val task = store.tasks.value.firstOrNull { it.id == id } ?: return@withContext Result.success()
+        Log.i(TAG, "worker start id=$id protocol=${task.protocol}")
         val file = File(task.filePath)
         file.parentFile?.mkdirs()
         notifyProgress(task)
-        store.update(id) { it.copy(status = DownloadStatus.DOWNLOADING, error = null) }
+        store.update(id) { it.copy(status = DownloadStatus.DOWNLOADING, stage = "downloading", error = null) }
 
         try {
             download(task, file)
@@ -45,6 +47,7 @@ class DownloadWorker(
             notifyProgress(completed ?: task)
             Result.success()
         } catch (error: Exception) {
+            Log.e(TAG, "worker failed id=$id", error)
             val latest = store.tasks.value.firstOrNull { it.id == id }
             if (latest?.status == DownloadStatus.PAUSED || latest?.status == DownloadStatus.CANCELED) {
                 Result.success()
@@ -66,6 +69,7 @@ class DownloadWorker(
         val request = requestBuilder.build()
 
         client.newCall(request).execute().use { response ->
+            Log.i(TAG, "response id=${task.id} code=${response.code}")
             if (response.code == 416 && existing > 0) {
                 store.update(task.id) {
                     it.copy(status = DownloadStatus.COMPLETED, downloadedBytes = existing, bytesPerSecond = 0)
@@ -121,6 +125,7 @@ class DownloadWorker(
                     error = null,
                 )
             }
+            Log.i(TAG, "download complete id=${task.id} bytes=$downloaded")
         }
     }
 
@@ -150,6 +155,7 @@ class DownloadWorker(
 
     companion object {
         const val KEY_TASK_ID = "task_id"
+        private const val TAG = "DownloadWorker"
         private const val CHANNEL_ID = "downloads"
 
         internal fun parseTotalBytes(contentRange: String?, contentLength: Long, existing: Long): Long {

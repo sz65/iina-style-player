@@ -3,14 +3,18 @@ package com.iinastyle.player.download
 import android.app.Application
 import android.net.Uri
 import android.os.Environment
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.Observer
 import androidx.lifecycle.viewModelScope
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.io.File
@@ -20,6 +24,8 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     private val store = DownloadTaskStore(application)
     private val workManager = WorkManager.getInstance(application)
     private val engine = GopeedEngine(application)
+    private val probe = HttpDownloadProbe()
+    private val workObservers = mutableMapOf<String, Pair<androidx.lifecycle.LiveData<WorkInfo>, Observer<WorkInfo>>()
     val tasks: StateFlow<List<DownloadTask>> = store.tasks
 
     init {
@@ -62,7 +68,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                         store.update(id) { it.copy(status = DownloadStatus.FAILED, error = error.message) }
                     }
             } else {
-                enqueue(id)
+                probeAndEnqueue(id)
             }
         }
         return null
@@ -81,7 +87,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         if (task?.usesGopeed == true && task.conversionState == "none") {
             task.engineTaskId?.let { runCatching { engine.resume(it) } }
         }
-        enqueue(id)
+        if (task?.usesGopeed == true) enqueue(id) else probeAndEnqueue(id)
     }
 
     fun cancel(id: String) = viewModelScope.launch {
@@ -104,6 +110,28 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private suspend fun probeAndEnqueue(id: String) {
+        val task = store.tasks.value.firstOrNull { it.id == id } ?: return
+        store.update(id) { it.copy(stage = "probing", status = DownloadStatus.QUEUED, error = null) }
+        runCatching { probe.probe(task) }
+            .onSuccess { total ->
+                store.update(id) {
+                    it.copy(totalBytes = total, stage = "queued", status = DownloadStatus.QUEUED, error = null)
+                }
+                enqueue(id)
+            }
+            .onFailure { error ->
+                Log.e(TAG, "probe failed id=$id", error)
+                store.update(id) {
+                    it.copy(
+                        status = DownloadStatus.FAILED,
+                        stage = "failed",
+                        error = "连接探测失败: ${error.message}",
+                    )
+                }
+            }
+    }
+
     private fun enqueue(id: String) {
         val task = store.tasks.value.firstOrNull { it.id == id } ?: return
         val workerClass = if (task.usesGopeed) BtTaskWorker::class.java else DownloadWorker::class.java
@@ -114,7 +142,60 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             .addTag("video-download")
             .build()
         workManager.enqueueUniqueWork(workName(id), ExistingWorkPolicy.REPLACE, request)
+        viewModelScope.launch {
+            store.update(id) { it.copy(workState = "ENQUEUED", error = null) }
+        }
+        observeWork(id, request)
+        scheduleWatchdog(id)
+    }
+
+    private fun observeWork(id: String, request: androidx.work.OneTimeWorkRequest) {
+        workObservers.remove(id)?.let { (liveData, oldObserver) -> liveData.removeObserver(oldObserver) }
+        val liveData = workManager.getWorkInfoByIdLiveData(request.id)
+        val observer = Observer<WorkInfo> { info ->
+            if (info == null) return@Observer
+            Log.i(TAG, "workState id=$id state=${info.state}")
+            viewModelScope.launch {
+                store.update(id) { it.copy(workState = info.state.name) }
+            }
+        }
+        workObservers[id] = liveData to observer
+        liveData.observeForever(observer)
+    }
+
+    private fun scheduleWatchdog(id: String) {
+        viewModelScope.launch {
+            delay(20_000)
+            val queued = store.tasks.value.firstOrNull { it.id == id }
+            if (queued?.status == DownloadStatus.QUEUED && queued.workState != "RUNNING") {
+                store.update(id) {
+                    it.copy(error = "系统调度已超过 20 秒，点击继续可重新调度")
+                }
+            }
+            delay(40_000)
+            val running = store.tasks.value.firstOrNull { it.id == id }
+            if (running != null && running.workState == "RUNNING" && running.downloadedBytes == 0L &&
+                (running.status == DownloadStatus.QUEUED || running.status == DownloadStatus.DOWNLOADING)
+            ) {
+                store.update(id) {
+                    it.copy(error = "Worker 已启动，但尚未收到数据，请检查链接或网络")
+                }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        workObservers.forEach { (_, entry) ->
+            val (liveData, observer) = entry
+            runCatching { liveData.removeObserver(observer) }
+        }
+        workObservers.clear()
+        super.onCleared()
     }
 
     private fun workName(id: String) = "video-download-$id"
+
+    private companion object {
+        const val TAG = "DownloadViewModel"
+    }
 }

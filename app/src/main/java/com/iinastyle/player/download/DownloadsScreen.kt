@@ -239,17 +239,21 @@ private fun DownloadTaskCard(
                     task.isHls -> "HLS · "
                     task.isBt -> "BT · "
                     else -> ""
-                } + when (task.status) {
-                    DownloadStatus.DOWNLOADING -> "下载中"
-                    DownloadStatus.QUEUED -> "等待网络"
+                } + (task.error ?: when (task.status) {
+                    DownloadStatus.DOWNLOADING -> if (task.downloadedBytes == 0L) "Worker 已启动 · 等待数据" else "下载中"
+                    DownloadStatus.QUEUED -> if (task.stage == "probing") {
+                        "正在连接服务器…"
+                    } else {
+                        "系统调度中 · ${task.workState.ifBlank { "ENQUEUED" }}"
+                    }
                     DownloadStatus.PAUSED -> "已暂停 · 可断点续传"
                     DownloadStatus.CONVERTING -> "正在转换为 MP4 · 无损封装"
                     DownloadStatus.COMPLETED -> if (task.isHls) "已完成 · MP4 · 点击播放" else "已完成 · 点击播放"
                     DownloadStatus.CANCELED -> "已取消"
                     DownloadStatus.FAILED -> task.error ?: "下载失败"
-                },
+                }),
                 style = MaterialTheme.typography.bodySmall,
-                color = if (task.status == DownloadStatus.FAILED) IinaAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (task.status == DownloadStatus.FAILED || task.error != null) IinaAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -30,7 +30,8 @@ class DownloadTaskStore(context: Context) {
     }
 
     suspend fun upsert(task: DownloadTask) = mutex.withLock {
-        val next = (_tasks.value.filterNot { it.id == task.id } + task).sortedByDescending { it.createdAt }
+        val updated = task.copy(updatedAt = System.currentTimeMillis())
+        val next = (_tasks.value.filterNot { it.id == updated.id } + updated).sortedByDescending { it.createdAt }
         _tasks.value = next
         persist(next)
     }

@@ -20,6 +20,9 @@ data class DownloadTask(
     val engineTaskId: String? = null,
     val conversionState: String = "none",
     val headers: Map<String, String> = emptyMap(),
+    val stage: String = "queued",
+    val workState: String = "",
+    val updatedAt: Long = System.currentTimeMillis(),
     val createdAt: Long = System.currentTimeMillis(),
 ) {
     val progress: Float
