@@ -185,8 +185,9 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     }
 
     override fun onCleared() {
-        workObservers.forEach { (_, entry) ->
-            val (liveData, observer) = entry
+        for (entry in workObservers.values) {
+            val liveData = entry.first
+            val observer = entry.second
             runCatching { liveData.removeObserver(observer) }
         }
         workObservers.clear()
