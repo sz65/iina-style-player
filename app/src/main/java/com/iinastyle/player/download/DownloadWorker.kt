@@ -66,7 +66,9 @@ class DownloadWorker(
         val requestBuilder = Request.Builder().url(task.url)
         task.headers.forEach { (name, value) -> requestBuilder.header(name, value) }
         if (!task.headers.containsKey("User-Agent")) requestBuilder.header("User-Agent", "IinaStyle/1.0")
-        if (existing > 0) requestBuilder.header("Range", "bytes=$existing-")
+        // 与连接探测保持一致：部分 CDN 对裸 GET 不返回数据，统一使用 Range 并禁用压缩。
+        requestBuilder.header("Range", "bytes=$existing-")
+        requestBuilder.header("Accept-Encoding", "identity")
         val request = requestBuilder.build()
 
         client.newCall(request).execute().use { response ->
