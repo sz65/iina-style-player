@@ -22,6 +22,7 @@ class BtTaskWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
         val task = store.tasks.value.firstOrNull { it.id == id } ?: return Result.success()
         val engineId = task.engineTaskId ?: return Result.failure()
         try {
+            store.update(id) { it.copy(stage = "worker_started", error = null) }
             notifyProgress(task)
             while (true) {
                 val status = engine.status(engineId)
@@ -102,8 +103,8 @@ class BtTaskWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
         return Result.success()
     }
 
-    private suspend fun notifyProgress(task: DownloadTask) {
-        runCatching { setForeground(foregroundInfo(task)) }
+    private fun notifyProgress(task: DownloadTask) {
+        runCatching { setForegroundAsync(foregroundInfo(task)) }
     }
 
     private fun foregroundInfo(task: DownloadTask): ForegroundInfo {

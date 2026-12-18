@@ -38,8 +38,9 @@ class DownloadWorker(
         Log.i(TAG, "worker start id=$id protocol=${task.protocol}")
         val file = File(task.filePath)
         file.parentFile?.mkdirs()
-        notifyProgress(task)
+        // 先更新状态并发起下载；前台通知异步设置，避免模拟器 setForeground 阻塞 Worker。
         store.update(id) { it.copy(status = DownloadStatus.DOWNLOADING, stage = "downloading", error = null) }
+        notifyProgress(task)
 
         try {
             download(task, file)
@@ -129,12 +130,11 @@ class DownloadWorker(
         }
     }
 
-    /** 通知权限或系统后台限制不应中断真实下载，通知失败仅降级为无通知运行。 */
-    private suspend fun notifyProgress(task: DownloadTask) {
-        runCatching { setForeground(foreground(task)) }
+    private fun notifyProgress(task: DownloadTask) {
+        runCatching { setForegroundAsync(foreground(task)) }
     }
 
-    private suspend fun foreground(task: DownloadTask): ForegroundInfo {
+    private fun foreground(task: DownloadTask): ForegroundInfo {
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
