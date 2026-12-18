@@ -37,6 +37,18 @@ class MediaSniffController {
         }
     }
 
+    fun markSizeLoading(url: String, loading: Boolean) {
+        _results.update { current ->
+            current.map { if (it.url == url) it.copy(sizeLoading = loading) else it }
+        }
+    }
+
+    fun updateSize(url: String, sizeBytes: Long?) {
+        _results.update { current ->
+            current.map { if (it.url == url) it.copy(sizeBytes = sizeBytes ?: -1, sizeLoading = false) else it }
+        }
+    }
+
     fun headersFor(media: SniffedMedia): Map<String, String> = buildMap {
         val page = media.pageUrl.ifBlank { currentPageUrl }
         if (page.isNotBlank()) put("Referer", page)

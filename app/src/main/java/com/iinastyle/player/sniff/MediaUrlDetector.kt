@@ -11,6 +11,8 @@ data class SniffedMedia(
     val kind: SniffKind,
     val source: SniffSource,
     val title: String,
+    val sizeBytes: Long? = null,
+    val sizeLoading: Boolean = false,
 )
 
 object MediaUrlDetector {
