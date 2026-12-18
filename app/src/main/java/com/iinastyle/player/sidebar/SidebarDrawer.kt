@@ -20,6 +20,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -57,6 +58,8 @@ fun SidebarDrawer(
     onToggleLiveTranscription: () -> Unit,
     liveTranscribing: Boolean,
     offlineSubtitleLoaded: Boolean,
+    volumeGainPercent: Int,
+    onVolumeGainChange: (Int) -> Unit,
     onStartPreprocess: () -> Unit,
     drawerWidth: androidx.compose.ui.unit.Dp,
     fullScreen: Boolean,
@@ -96,6 +99,7 @@ fun SidebarDrawer(
                         ) {
                             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("字幕") })
                             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("音轨") })
+                            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("音量") })
                         }
                     }
                     IconButton(onClick = onDismiss) {
@@ -111,7 +115,8 @@ fun SidebarDrawer(
                             onSeek = onSeek,
                             onStartTranslation = onStartTranslation,
                         )
-                        else -> AudioTrackPane(audioTracks, onSelectTrack)
+                        1 -> AudioTrackPane(audioTracks, onSelectTrack)
+                        else -> VolumePane(volumeGainPercent, onVolumeGainChange)
                     }
                 }
                 HorizontalDivider(color = IinaDivider, thickness = 0.5.dp)
@@ -213,6 +218,34 @@ private fun SubtitlePane(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun VolumePane(
+    gainPercent: Int,
+    onGainChange: (Int) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+        Text("音量增强", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "${gainPercent}% · 数字增益与软限幅",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Slider(
+            value = gainPercent.toFloat(),
+            onValueChange = { onGainChange(it.toInt()) },
+            valueRange = 100f..300f,
+            steps = 7,
+        )
+        Text(
+            "弱音量视频建议先尝试 150%，过高可能导致失真。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = { onGainChange(100) }) { Text("恢复原始音量") }
     }
 }
 

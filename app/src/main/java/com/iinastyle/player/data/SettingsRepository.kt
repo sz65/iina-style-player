@@ -28,6 +28,7 @@ data class TranslatorSettings(
     val asrConcurrency: Int = 4,
     val batchSize: Int = 10,
     val fontSizeSp: Int = 20,
+    val volumeGainPercent: Int = 100,
     val asrBaseUrl: String = "https://api.deepseek.com/v1/tools/asr",
     val asrApiKey: String = "",
     val asrModel: String = "",
@@ -47,6 +48,7 @@ class SettingsRepository(private val context: Context) {
         val asrConcurrency = intPreferencesKey("asr_concurrency")
         val batchSize = intPreferencesKey("translate_batch_size")
         val fontSizeSp = intPreferencesKey("subtitle_font_size")
+        val volumeGainPercent = intPreferencesKey("volume_gain_percent")
         val asrBaseUrl = stringPreferencesKey("asr_base_url")
         val asrApiKey = stringPreferencesKey("asr_api_key")
         val asrModel = stringPreferencesKey("asr_model")
@@ -65,6 +67,7 @@ class SettingsRepository(private val context: Context) {
             asrConcurrency = (p[Keys.asrConcurrency] ?: 4).coerceIn(1, 8),
             batchSize = (p[Keys.batchSize] ?: 10).coerceIn(1, 30),
             fontSizeSp = (p[Keys.fontSizeSp] ?: 20).coerceIn(12, 40),
+            volumeGainPercent = (p[Keys.volumeGainPercent] ?: 100).coerceIn(100, 300),
             asrBaseUrl = p[Keys.asrBaseUrl] ?: "https://api.deepseek.com/v1/tools/asr",
             asrApiKey = p[Keys.asrApiKey] ?: "",
             asrModel = p[Keys.asrModel] ?: "",
@@ -85,6 +88,7 @@ class SettingsRepository(private val context: Context) {
             p[Keys.asrConcurrency] = updated.asrConcurrency.coerceIn(1, 8)
             p[Keys.batchSize] = updated.batchSize.coerceIn(1, 30)
             p[Keys.fontSizeSp] = updated.fontSizeSp.coerceIn(12, 40)
+            p[Keys.volumeGainPercent] = updated.volumeGainPercent.coerceIn(100, 300)
             p[Keys.asrBaseUrl] = updated.asrBaseUrl.trim().trimEnd('/')
             p[Keys.asrApiKey] = updated.asrApiKey.trim()
             p[Keys.asrModel] = updated.asrModel.trim()

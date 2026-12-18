@@ -172,6 +172,10 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                 onToggleLiveTranscription = viewModel::toggleLiveTranscription,
                 liveTranscribing = ui.liveTranscribing,
                 offlineSubtitleLoaded = ui.offlineSubtitleLoaded,
+                volumeGainPercent = settings.volumeGainPercent,
+                onVolumeGainChange = { percent ->
+                    viewModel.updateSettings { it.copy(volumeGainPercent = percent) }
+                },
                 onStartPreprocess = {
                     viewModel.startPreprocess()
                     viewModel.toggleSidebar()

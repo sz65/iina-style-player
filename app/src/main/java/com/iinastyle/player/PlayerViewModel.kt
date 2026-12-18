@@ -20,6 +20,7 @@ import com.iinastyle.player.asr.OfflineTranscriptionManager
 import com.iinastyle.player.asr.PreprocessState
 import com.iinastyle.player.data.SettingsRepository
 import com.iinastyle.player.data.TranslatorSettings
+import com.iinastyle.player.player.GainAudioProcessor
 import com.iinastyle.player.player.PlaybackSpeeds
 import com.iinastyle.player.subtitle.StoredSubtitleCue
 import com.iinastyle.player.subtitle.SubtitlePackage
@@ -123,6 +124,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val audioCapturer = AsrAudioCapturer { pcm ->
         if (_ui.value.liveTranscribing) asrController?.append(pcm)
     }
+    private val gainProcessor = GainAudioProcessor()
 
     private val renderersFactory = object : DefaultRenderersFactory(application) {
         override fun buildAudioSink(
@@ -130,7 +132,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             enableFloatOutput: Boolean,
             enableAudioTrackPlaybackParams: Boolean,
         ): AudioSink = DefaultAudioSink.Builder(context)
-            .setAudioProcessors(arrayOf<androidx.media3.common.audio.AudioProcessor>(audioCapturer.processor))
+            .setAudioProcessors(arrayOf<androidx.media3.common.audio.AudioProcessor>(audioCapturer.processor, gainProcessor))
             .build()
     }
 
@@ -163,7 +165,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         viewModelScope.launch {
-            settings.collect { subtitleRepository.updateSettings(it) }
+            settings.collect {
+                subtitleRepository.updateSettings(it)
+                gainProcessor.gain = it.volumeGainPercent / 100f
+            }
         }
         viewModelScope.launch {
             subtitleRepository.state.collect { state ->
