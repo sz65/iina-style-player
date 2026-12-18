@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.Observer
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -13,10 +14,17 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import com.iinastyle.player.asr.AsrAudioCapturer
 import com.iinastyle.player.asr.AsrSegment
 import com.iinastyle.player.asr.AsrStreamController
-import com.iinastyle.player.asr.OfflineTranscriptionManager
+import com.iinastyle.player.asr.PreprocessWorker
 import com.iinastyle.player.asr.PreprocessState
 import com.iinastyle.player.data.SettingsRepository
 import com.iinastyle.player.data.TranslatorSettings
@@ -93,34 +101,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     val ui: StateFlow<PlayerUiState> = _ui.asStateFlow()
 
     private var asrController: AsrStreamController? = null
-    private val preprocessManager = OfflineTranscriptionManager(
-        context = application,
-        onSegment = { segment ->
-            subtitleRepository.appendLiveCue(
-                segment.startMs,
-                segment.endMs,
-                segment.text,
-                sourceName = "整部离线字幕",
-            )
-        },
-        onProcessed = { range ->
-            processedRanges = processedRanges.merge(range)
-            schedulePersist()
-        },
-        onCompleted = {
-            packageComplete = true
-            schedulePersist()
-            if (settings.value.apiKey.isNotBlank()) subtitleRepository.startTranslation(0)
-            _ui.value = _ui.value.copy(
-                message = if (settings.value.apiKey.isNotBlank()) {
-                    "整部语音识别完成，正在批量翻译字幕"
-                } else {
-                    "整部语音识别完成，原文已可离线观看"
-                },
-            )
-        },
-    )
-    val preprocessState: StateFlow<PreprocessState> = preprocessManager.state
+    private val _preprocessState = MutableStateFlow(PreprocessState())
+    val preprocessState: StateFlow<PreprocessState> = _preprocessState.asStateFlow()
+    private val workManager = WorkManager.getInstance(application)
+    private var preprocessObserver: Pair<androidx.lifecycle.LiveData<List<WorkInfo>>, Observer<List<WorkInfo>>>? = null
+    private var lastPackageRefresh = 0L
     private val audioCapturer = AsrAudioCapturer { pcm ->
         if (_ui.value.liveTranscribing) asrController?.append(pcm)
     }
@@ -181,8 +166,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun openVideo(uri: Uri, title: String? = null) {
         endLongPressPlayback()
         stopLiveTranscription()
-        preprocessManager.cancel()
-        preprocessManager.clearResult()
+        _preprocessState.value = PreprocessState()
         persistJob?.cancel()
         subtitleRepository.clear()
         currentVideoKey = null
@@ -285,18 +269,75 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
         stopLiveTranscription()
         player.pause()
-        val cueRanges = subtitleRepository.state.value.cues.map { TimeRange(it.startMs, it.endMs) }
-        preprocessManager.start(
-            uri = uri,
-            durationMs = _ui.value.durationMs,
-            settings = current,
-            existingRanges = processedRanges + cueRanges,
-        )
+        viewModelScope.launch {
+            val key = currentVideoKey ?: packageStore.videoKey(uri).also { currentVideoKey = it }
+            val request = OneTimeWorkRequest.Builder(PreprocessWorker::class.java)
+                .setInputData(
+                    workDataOf(
+                        PreprocessWorker.KEY_URI to uri.toString(),
+                        PreprocessWorker.KEY_DURATION_MS to _ui.value.durationMs,
+                    ),
+                )
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .addTag("subtitle-preprocess")
+                .build()
+            workManager.enqueueUniqueWork(preprocessWorkName(key), ExistingWorkPolicy.REPLACE, request)
+            observePreprocess(key)
+            _preprocessState.value = PreprocessState(running = true, durationMs = _ui.value.durationMs)
+        }
     }
 
-    fun cancelPreprocess() = preprocessManager.cancel()
+    private fun observePreprocess(key: String) {
+        preprocessObserver?.let { (liveData, observer) -> liveData.removeObserver(observer) }
+        val liveData = workManager.getWorkInfosForUniqueWorkLiveData(preprocessWorkName(key))
+        val observer = Observer<List<WorkInfo>> { infos ->
+            val info = infos?.firstOrNull() ?: return@Observer
+            val progress = info.progress
+            _preprocessState.value = PreprocessState(
+                running = info.state == WorkInfo.State.ENQUEUED || info.state == WorkInfo.State.RUNNING,
+                audioPositionMs = progress.getLong("audio_position_ms", 0),
+                durationMs = progress.getLong("duration_ms", _ui.value.durationMs),
+                processedChunks = progress.getInt("processed_chunks", 0),
+                recognizedCount = progress.getInt("recognized_count", 0),
+                completed = info.state == WorkInfo.State.SUCCEEDED,
+                error = info.outputData.getString("error"),
+            )
+            val now = System.currentTimeMillis()
+            if (info.state == WorkInfo.State.SUCCEEDED || now - lastPackageRefresh > 3000) {
+                lastPackageRefresh = now
+                viewModelScope.launch { refreshOfflineSubtitles(info.state == WorkInfo.State.SUCCEEDED) }
+            }
+        }
+        preprocessObserver = liveData to observer
+        liveData.observeForever(observer)
+    }
 
-    fun dismissPreprocess() = preprocessManager.clearResult()
+    private suspend fun refreshOfflineSubtitles(completed: Boolean) {
+        val key = currentVideoKey ?: return
+        val saved = packageStore.load(key) ?: return
+        val state = saved.toSubtitleState()
+        subtitleRepository.load(state.cues, state.fileName, state.translations)
+        processedRanges = saved.processedRanges
+        packageComplete = saved.complete
+        if (completed) {
+            _ui.value = _ui.value.copy(
+                offlineSubtitleLoaded = true,
+                offlineCueCount = saved.cues.size,
+                message = "整部字幕已生成，可离线观看",
+            )
+        }
+    }
+
+    private fun preprocessWorkName(key: String) = "subtitle-preprocess-$key"
+
+    fun cancelPreprocess() {
+        currentVideoKey?.let { workManager.cancelUniqueWork(preprocessWorkName(it)) }
+        _preprocessState.value = _preprocessState.value.copy(running = false)
+    }
+
+    fun dismissPreprocess() {
+        _preprocessState.value = PreprocessState()
+    }
 
     fun startLiveTranscription() {
         val current = settings.value
@@ -520,7 +561,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun closeVideo() {
         endLongPressPlayback()
         stopLiveTranscription()
-        preprocessManager.cancel()
+        preprocessObserver?.let { (liveData, observer) -> liveData.removeObserver(observer) }
+        preprocessObserver = null
         player.stop()
         player.clearMediaItems()
         subtitleRepository.clear()
@@ -555,7 +597,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         ticker?.cancel()
         controlsHideJob?.cancel()
         stopLiveTranscription()
-        preprocessManager.close()
+        preprocessObserver?.let { (liveData, observer) -> liveData.removeObserver(observer) }
+        preprocessObserver = null
         subtitleRepository.close()
         player.release()
         super.onCleared()

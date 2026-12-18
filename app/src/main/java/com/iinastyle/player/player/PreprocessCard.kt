@@ -47,7 +47,7 @@ fun PreprocessCard(
             Spacer(Modifier.height(8.dp))
             Text(
                 when {
-                    state.running -> "识别完成后会自动挂载，观看时不再调用 ASR"
+                    state.running -> "后台识别中，可离开应用；完成后自动挂载，进度可在通知栏查看"
                     state.completed -> "原文已保存到离线字幕包，翻译进度可在字幕栏查看"
                     else -> state.error.orEmpty()
                 },

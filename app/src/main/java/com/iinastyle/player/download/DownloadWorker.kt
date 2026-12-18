@@ -133,7 +133,13 @@ class DownloadWorker(
     }
 
     private fun notifyProgress(task: DownloadTask) {
-        runCatching { setForegroundAsync(foreground(task)) }
+        runCatching {
+            val future = setForegroundAsync(foreground(task))
+            future.addListener(
+                Runnable { runCatching { future.get() }.onFailure { Log.e(TAG, "foreground failed", it) } },
+                Runnable::run,
+            )
+        }
     }
 
     private fun foreground(task: DownloadTask): ForegroundInfo {

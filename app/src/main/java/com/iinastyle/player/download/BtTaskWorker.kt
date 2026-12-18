@@ -4,6 +4,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -104,7 +105,13 @@ class BtTaskWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
     }
 
     private fun notifyProgress(task: DownloadTask) {
-        runCatching { setForegroundAsync(foregroundInfo(task)) }
+        runCatching {
+            val future = setForegroundAsync(foregroundInfo(task))
+            future.addListener(
+                Runnable { runCatching { future.get() }.onFailure { Log.e(TAG, "foreground failed", it) } },
+                Runnable::run,
+            )
+        }
     }
 
     private fun foregroundInfo(task: DownloadTask): ForegroundInfo {
@@ -127,6 +134,7 @@ class BtTaskWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
 
     companion object {
         const val KEY_TASK_ID = "task_id"
+        private const val TAG = "BtTaskWorker"
         private const val CHANNEL_ID = "bt_downloads"
     }
 }
